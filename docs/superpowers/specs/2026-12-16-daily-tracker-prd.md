@@ -76,3 +76,14 @@ Pengguna baru menyelesaikan daftar→buat habit pertama <3 menit; halaman Today 
 - Nama produk dan palet warna final belum ditentukan (sementara "Daily Tracker").
 - Bahasa antarmuka: diasumsikan Indonesia dengan opsi Inggris (belum dikonfirmasi).
 - Notifikasi pengingat: ditunda ke v1.1.
+
+---
+## Revisi 2026-12-16 (permintaan pengguna): local-first + sinkron GitHub
+Tanpa login aplikasi, tanpa Google, tanpa Docker/Supabase/backend. Menggantikan §9 dan modul Auth.
+- **Hosting:** GitHub Pages (situs statis, repo aplikasi publik, tanpa data pribadi).
+- **Data:** disimpan di browser (localStorage) dan disinkronkan ke `data.json` di repo data milik pengguna (disarankan privat) lewat GitHub Contents API langsung dari browser.
+- **"Login":** pengguna menempel *fine-grained personal access token* satu kali per perangkat (izin Contents read/write hanya untuk repo data). Token hanya di localStorage perangkat itu, tidak pernah masuk `data.json`.
+- **Banyak pengguna:** tiap orang memakai akun/repo GitHub sendiri; data tidak saling terlihat. Tanpa token, aplikasi tetap jalan lokal saja.
+- **Konflik antar perangkat:** gabung per item berdasarkan `updatedAt`; penghapusan dicatat sebagai tombstone.
+- **Dihapus dari v1:** Auth, Supabase, RLS, hapus akun. **Ditambah:** ekspor/impor JSON, "Hapus semua data", PWA offline, panel Sinkron di Pengaturan.
+- **Risiko:** token di localStorage (jangan dipakai di perangkat bersama); batas rate GitHub (5000/jam, cukup); data hilang bila browser dibersihkan dan belum disinkron.
