@@ -18,10 +18,11 @@ export async function updateProfile(p: ProfileVM) {
   revalidatePath("/", "layout");
 }
 
-export async function deleteAccount() {
+export async function deleteAccount(): Promise<{ error: string } | void> {
   const user = await requireUser();
+  const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
+  if (error) return { error: "Gagal menghapus akun. Data kamu masih aman; coba lagi nanti." };
   const supabase = await createClient();
   await supabase.auth.signOut();
-  await createAdminClient().auth.admin.deleteUser(user.id);
   redirect("/login");
 }

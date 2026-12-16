@@ -6,7 +6,7 @@ import { setTheme, setPerf, type Theme, type Perf } from "@/lib/theme";
 export type ProfileVM = { displayName: string; tz: string; theme: Theme; perfMode: Perf };
 export type SettingsActions = {
   update: (p: ProfileVM) => Promise<void>;
-  deleteAccount: () => Promise<void>;
+  deleteAccount: () => Promise<{ error: string } | void>;
 };
 
 const ZONES = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "Asia/Singapore", "UTC"];
@@ -15,6 +15,7 @@ export function SettingsForm({ profile, actions }: { profile: ProfileVM; actions
   const [p, setP] = useState(profile);
   const [saved, setSaved] = useState(false);
   const [confirm, setConfirm] = useState("");
+  const [delError, setDelError] = useState<string | null>(null);
   const zones = ZONES.includes(p.tz) ? ZONES : [p.tz, ...ZONES];
 
   async function save(e: React.FormEvent) {
@@ -66,7 +67,8 @@ export function SettingsForm({ profile, actions }: { profile: ProfileVM; actions
           <input className="field" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
         <button className="btn-primary" style={{ background: "var(--danger)" }} disabled={confirm !== "HAPUS"}
-          onClick={() => void actions.deleteAccount()}>Hapus akun permanen</button>
+          onClick={async () => { const r = await actions.deleteAccount(); setDelError(r && "error" in r ? r.error : null); }}>Hapus akun permanen</button>
+        {delError && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{delError}</p>}
       </GlassCard>
     </div>
   );

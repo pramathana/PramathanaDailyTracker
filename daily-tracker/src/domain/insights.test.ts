@@ -55,3 +55,16 @@ describe("buildDailyScores", () => {
     ]);
   });
 });
+
+describe("atRiskHabits weekly", () => {
+  const weekly = { type: "weekly", perWeek: 2 } as const;
+  const prev = ["2026-12-01", "2026-12-02", "2026-12-08", "2026-12-09", "2026-12-14"]; // 2 completed weeks + 1 this week
+  it("is not at risk once this week's target is met", () => {
+    const r = atRiskHabits([{ id: "w", doneDates: [...prev, "2026-12-15"], cadence: weekly }], "2026-12-16");
+    expect(r).toEqual([]);
+  });
+  it("is at risk when a 3-week streak exists but this week's target is not yet met", () => {
+    const r = atRiskHabits([{ id: "w", doneDates: ["2026-11-23", "2026-11-24", "2026-11-30", "2026-12-01", "2026-12-07", "2026-12-08"], cadence: weekly }], "2026-12-16");
+    expect(r).toEqual(["w"]);
+  });
+});

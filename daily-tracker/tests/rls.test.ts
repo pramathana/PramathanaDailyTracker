@@ -81,3 +81,17 @@ describe("RLS isolation", () => {
     expect(logs.data).toEqual([]);
   });
 });
+
+describe("cross-user foreign keys", () => {
+  it("cannot attach a goal/habit/task to another user's life area", async () => {
+    const A = await newUser("fa");
+    const B = await newUser("fb");
+    const areaB = (await B.client.from("life_areas").select("id").limit(1).single()).data!.id;
+    const g = await A.client.from("goals").insert({ user_id: A.id, title: "x", year: 2027, area_id: areaB });
+    const h = await A.client.from("habits").insert({ user_id: A.id, name: "x", area_id: areaB });
+    const t = await A.client.from("tasks").insert({ user_id: A.id, title: "x", date: "2026-12-16", area_id: areaB });
+    expect(g.error).not.toBeNull();
+    expect(h.error).not.toBeNull();
+    expect(t.error).not.toBeNull();
+  });
+});

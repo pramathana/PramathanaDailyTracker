@@ -19,7 +19,14 @@ export function atRiskHabits(
   today: string,
 ): string[] {
   return habits
-    .filter((h) => !h.doneDates.includes(today) && currentStreak(h.doneDates, today, h.cadence) >= 3)
+    .filter((h) => {
+      if (currentStreak(h.doneDates, today, h.cadence) < 3) return false;
+      if (h.cadence.type === "daily") return !h.doneDates.includes(today);
+      // weekly: at risk until this week's target is met
+      const thisWeek = weekStart(today);
+      const n = new Set(h.doneDates.filter((d) => weekStart(d) === thisWeek)).size;
+      return n < h.cadence.perWeek;
+    })
     .map((h) => h.id);
 }
 

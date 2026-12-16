@@ -53,6 +53,7 @@ export function AuthForm({ mode, action }: Props) {
               {state.error}
             </p>
           )}
+          {state?.info && <p role="status" className="text-sm">{state.info}</p>}
           <button disabled={pending} className="btn-primary w-full">
             {isSignup ? "Daftar" : "Masuk"}
           </button>
