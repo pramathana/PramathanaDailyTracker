@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { GlassCard } from "@/components/glass/GlassCard";
 import { Ring } from "@/components/glass/Ring";
-import { dayScore } from "@/domain/score";
+import { dayScore, type ScoreItem } from "@/domain/score";
 
 export type Slot = "morning" | "afternoon" | "evening";
 export type Task = { id: string; title: string; slot: Slot; done: boolean; weight: number };
@@ -19,13 +19,13 @@ const SLOTS: { v: Slot; label: string }[] = [
   { v: "evening", label: "Malam" },
 ];
 
-export function TodayView({ tasks, actions }: { tasks: Task[]; actions: TodayActions }) {
+export function TodayView({ tasks, actions, extraItems = [] }: { tasks: Task[]; actions: TodayActions; extraItems?: ScoreItem[] }) {
   const [list, setList] = useState(tasks);
   const [title, setTitle] = useState("");
   const [slot, setSlot] = useState<Slot>("morning");
   useEffect(() => setList(tasks), [tasks]);
 
-  const score = dayScore(list);
+  const score = dayScore([...list, ...extraItems]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

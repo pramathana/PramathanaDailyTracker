@@ -7,7 +7,7 @@ import { addTask, toggleTask, deleteTask } from "./actions";
 
 export default async function TodayPage() {
   const user = await requireUser();
-  const { name, tz, tasks } = await loadToday(user.id);
+  const { name, tz, tasks, extraItems } = await loadToday(user.id);
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(new Date()),
   );
@@ -21,7 +21,7 @@ export default async function TodayPage() {
           <button className="glass-pill">Keluar</button>
         </form>
       </header>
-      <TodayView tasks={tasks} actions={{ add: addTask, toggle: toggleTask, remove: deleteTask }} />
+      <TodayView tasks={tasks} extraItems={extraItems} actions={{ add: addTask, toggle: toggleTask, remove: deleteTask }} />
     </div>
   );
 }

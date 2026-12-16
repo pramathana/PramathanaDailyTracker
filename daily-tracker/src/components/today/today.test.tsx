@@ -54,3 +54,10 @@ describe("TodayView", () => {
     expect(add).not.toHaveBeenCalled();
   });
 });
+
+describe("TodayView with habits", () => {
+  it("habit items count toward the score", () => {
+    render(<TodayView tasks={[mk({ done: true })]} extraItems={[{ done: false, weight: 1 }]} actions={actions} />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+  });
+});
