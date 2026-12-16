@@ -21,7 +21,14 @@ jobs:
       run:
         working-directory: daily-tracker
     steps:
-      - uses: actions/checkout@v4
+      # Repo ini memakai format hash SHA-256; actions/checkout membuat repo SHA-1 sehingga gagal.
+      - name: Checkout (SHA-256)
+        working-directory: ${{ github.workspace }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 22
