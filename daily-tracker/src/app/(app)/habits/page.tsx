@@ -1,16 +1,24 @@
-import { requireUser } from "@/lib/supabase/server";
-import { loadHabits } from "@/lib/data/habits";
+"use client";
+import { useStore } from "@/lib/data/store";
+import { selectHabits } from "@/lib/data/selectors";
 import { HabitsView } from "@/components/habits/HabitsView";
-import { createHabit, logHabit, resetWithout, deleteHabit } from "./actions";
 
-export default async function HabitsPage() {
-  const user = await requireUser();
-  const { habits, today, areas } = await loadHabits(user.id);
+export default function HabitsPage() {
+  const { data, today, actions } = useStore();
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Kebiasaan</h1>
-      <HabitsView habits={habits} today={today} areas={areas}
-        actions={{ create: createHabit, log: logHabit, reset: resetWithout, remove: deleteHabit }} />
+      <HabitsView
+        habits={selectHabits(data)}
+        today={today}
+        areas={data.areas}
+        actions={{
+          create: async (h) => actions.createHabit(h),
+          log: async (id, date, v) => actions.logHabit(id, date, v),
+          reset: async (id) => actions.resetWithout(id),
+          remove: async (id) => actions.deleteHabit(id),
+        }}
+      />
     </div>
   );
 }

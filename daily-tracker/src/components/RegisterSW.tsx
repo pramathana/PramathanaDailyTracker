@@ -1,10 +1,11 @@
 "use client";
 import { useEffect } from "react";
+import { BASE_PATH } from "@/lib/basePath";
 
 export function RegisterSW() {
   useEffect(() => {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      void navigator.serviceWorker.register("/sw.js");
+      void navigator.serviceWorker.register(`${BASE_PATH}/sw.js`, { scope: `${BASE_PATH}/` });
     }
   }, []);
   return null;

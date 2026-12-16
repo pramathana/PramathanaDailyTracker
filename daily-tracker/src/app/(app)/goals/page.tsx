@@ -1,16 +1,25 @@
-import { requireUser } from "@/lib/supabase/server";
-import { loadGoals } from "@/lib/data/goals";
+"use client";
+import { useStore } from "@/lib/data/store";
+import { selectGoals } from "@/lib/data/selectors";
 import { GoalsView } from "@/components/goals/GoalsView";
-import { createGoal, updateGoalProgress, reorderGoals, deleteGoal } from "./actions";
 
-export default async function GoalsPage() {
-  const user = await requireUser();
-  const { year, goals, areas } = await loadGoals(user.id);
+export default function GoalsPage() {
+  const { data, today, actions } = useStore();
+  const year = Number(today.slice(0, 4));
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Top 10 untuk {year}</h1>
-      <GoalsView goals={goals} year={year} areas={areas}
-        actions={{ create: createGoal, progress: updateGoalProgress, reorder: reorderGoals, remove: deleteGoal }} />
+      <GoalsView
+        goals={selectGoals(data, year)}
+        year={year}
+        areas={data.areas}
+        actions={{
+          create: async (g) => actions.createGoal(g),
+          progress: async (id, p) => actions.updateGoalProgress(id, p),
+          reorder: async (ids) => actions.reorderGoals(ids),
+          remove: async (id) => actions.deleteGoal(id),
+        }}
+      />
     </div>
   );
 }

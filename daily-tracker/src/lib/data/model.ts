@@ -131,18 +131,23 @@ export function updateProfile(d: AppData, p: { displayName: string; tz: string; 
 }
 
 // ---- wipe / import validation
-/** Remove everything (propagating deletes via tombstones), keep profile, re-seed default areas. */
+/** Hapus semua tugas, kebiasaan, log, tujuan (penghapusan ikut tersinkron lewat tombstone). Area & profil dipertahankan. */
 export function wipe(d: AppData, c: Ctx): AppData {
-  const ids = [...d.areas, ...d.tasks, ...d.habits, ...d.logs, ...d.goals].map((x) => x.id);
-  const fresh = emptyData(d.profile.tz, c);
+  const ids = [...d.tasks, ...d.habits, ...d.logs, ...d.goals].map((x) => x.id);
   const stones = new Map<string, number>();
   d.tombstones.forEach((t) => stones.set(t.id, t.deletedAt));
   ids.forEach((id) => stones.set(id, c.now));
   return {
-    ...fresh,
-    profile: { ...d.profile, updatedAt: c.now },
+    ...d,
+    tasks: [], habits: [], logs: [], goals: [],
     tombstones: [...stones.entries()].map(([id, deletedAt]) => ({ id, deletedAt })),
   };
+}
+
+/** Pemulihan eksplisit dari cadangan: semua item bertanda "terbaru" agar menang atas tombstone. Profil lokal tidak ditimpa. */
+export function reviveAll(d: AppData, c: Ctx): AppData {
+  const up = <T extends { updatedAt: number }>(l: T[]) => l.map((x) => ({ ...x, updatedAt: c.now }));
+  return { ...d, areas: up(d.areas), tasks: up(d.tasks), habits: up(d.habits), logs: up(d.logs), goals: up(d.goals), tombstones: [] };
 }
 
 export function parseAppData(text: string): AppData {

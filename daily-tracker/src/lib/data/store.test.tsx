@@ -54,7 +54,7 @@ describe("store", () => {
     expect(result.current.data.tasks.map((t) => t.title).sort()).toEqual(["impor", "lokal"]);
   });
 
-  it("resetAll wipes tasks but keeps six fresh areas", async () => {
+  it("resetAll wipes tasks but keeps the six areas", async () => {
     const { result } = renderHook(() => useStore(), { wrapper });
     await waitFor(() => expect(result.current.ready).toBe(true));
     act(() => result.current.actions.addTask({ title: "x", slot: "morning" }));
@@ -70,5 +70,18 @@ describe("store", () => {
     act(() => result.current.sync.setConfig({ token: "ghp_SECRET", repo: "a/b", path: "daily-tracker/data.json", branch: "main" }));
     expect(localStorage.getItem(DATA_KEY)).not.toContain("ghp_SECRET");
     expect(localStorage.getItem("dt-sync")).toContain("ghp_SECRET");
+  });
+});
+
+describe("store import after wipe", () => {
+  it("restoring a backup after 'Hapus semua data' brings the items back", async () => {
+    const { result } = renderHook(() => useStore(), { wrapper });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    act(() => result.current.actions.addTask({ title: "Cadangan", slot: "morning" }));
+    const backup = result.current.exportJson();
+    act(() => result.current.resetAll());
+    expect(result.current.data.tasks).toEqual([]);
+    act(() => result.current.importJson(backup));
+    expect(result.current.data.tasks.map((t) => t.title)).toEqual(["Cadangan"]);
   });
 });

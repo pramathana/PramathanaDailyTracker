@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { signUp } from "./helpers";
 
 test("tambah, centang, skor naik, bertahan setelah reload", async ({ page }) => {
-  await signUp(page);
+  await page.goto("/today");
   await expect(page.getByText(/Belum ada tugas/)).toBeVisible();
   await page.getByLabel("Tugas baru").fill("Olahraga");
   await page.getByRole("button", { name: "Tambah" }).click();

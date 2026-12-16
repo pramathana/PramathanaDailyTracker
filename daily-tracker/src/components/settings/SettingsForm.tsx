@@ -1,35 +1,47 @@
 "use client";
 import { useState } from "react";
 import { GlassCard } from "@/components/glass/GlassCard";
-import { setTheme, setPerf, type Theme, type Perf } from "@/lib/theme";
+import { setTheme, setPerf } from "@/lib/theme";
+import { parseRepo, type SyncConfig } from "@/lib/sync/github";
+import type { Theme, Perf } from "@/lib/data/model";
 
 export type ProfileVM = { displayName: string; tz: string; theme: Theme; perfMode: Perf };
-export type SettingsActions = {
-  update: (p: ProfileVM) => Promise<void>;
-  deleteAccount: () => Promise<{ error: string } | void>;
+export type SyncStatusVM = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string };
+
+export type SettingsFormProps = {
+  profile: ProfileVM;
+  onSaveProfile: (p: ProfileVM) => void;
+  sync: {
+    config: SyncConfig | null;
+    status: SyncStatusVM;
+    onSave: (c: SyncConfig | null) => void;
+    onTest: (c: SyncConfig) => Promise<void>;
+    onSyncNow: () => Promise<void>;
+  };
+  data: { exportJson: () => string; importJson: (text: string) => void; resetAll: () => void };
 };
 
 const ZONES = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "Asia/Singapore", "UTC"];
+const DEFAULT_PATH = "daily-tracker/data.json";
+const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
-export function SettingsForm({ profile, actions }: { profile: ProfileVM; actions: SettingsActions }) {
+export function SettingsForm({ profile, onSaveProfile, sync, data }: SettingsFormProps) {
   const [p, setP] = useState(profile);
   const [saved, setSaved] = useState(false);
-  const [confirm, setConfirm] = useState("");
-  const [delError, setDelError] = useState<string | null>(null);
   const zones = ZONES.includes(p.tz) ? ZONES : [p.tz, ...ZONES];
 
-  async function save(e: React.FormEvent) {
+  function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setTheme(p.theme);
     setPerf(p.perfMode);
-    await actions.update({ ...p, displayName: p.displayName.trim() });
+    onSaveProfile({ ...p, displayName: p.displayName.trim() });
     setSaved(true);
   }
 
   return (
     <div className="space-y-4">
       <GlassCard className="p-4">
-        <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={saveProfile} className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Nama
             <input className="field" value={p.displayName} onChange={(e) => { setSaved(false); setP({ ...p, displayName: e.target.value }); }} />
           </label>
@@ -55,21 +67,142 @@ export function SettingsForm({ profile, actions }: { profile: ProfileVM; actions
         </form>
       </GlassCard>
 
-      <GlassCard className="p-4">
+      <SyncPanel sync={sync} />
+      <DataPanel data={data} />
+    </div>
+  );
+}
+
+function statusText(s: SyncStatusVM) {
+  if (s.state === "syncing") return "Menyinkronkan…";
+  if (s.state === "ok") return `Tersinkron ${s.at ? new Date(s.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}`.trim();
+  if (s.state === "idle") return "Menunggu sinkron";
+  return "";
+}
+
+function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
+  const [repo, setRepo] = useState("");
+  const [token, setToken] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const cfg = sync.config;
+
+  function build(): SyncConfig | null {
+    if (!parseRepo(repo)) { setMsg({ ok: false, text: "Isi repo dengan format pemilik/nama, mis. dewi/data-tracker." }); return null; }
+    if (!token.trim()) { setMsg({ ok: false, text: "Token GitHub wajib diisi." }); return null; }
+    return { token: token.trim(), repo: repo.trim(), path: DEFAULT_PATH, branch: "main" };
+  }
+  async function test() {
+    const c = build();
+    if (!c) return;
+    try { await sync.onTest(c); setMsg({ ok: true, text: "Terhubung ✓" }); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Gagal terhubung." }); }
+  }
+  function save() {
+    const c = build();
+    if (!c) return;
+    setMsg(null);
+    sync.onSave(c);
+    setToken("");
+  }
+
+  return (
+    <GlassCard className="space-y-3 p-4">
+      <h2 className="font-medium">Sinkron GitHub</h2>
+      {cfg ? (
+        <div className="space-y-2">
+          <p className="text-sm">Terhubung ke <strong>{cfg.repo}</strong> <span style={{ color: "var(--fg-muted)" }}>({cfg.path})</span></p>
+          <p className="text-sm" role="status" style={{ color: "var(--fg-muted)" }}>{statusText(sync.status)}</p>
+          {sync.status.state === "error" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{sync.status.message}</p>}
+          <div className="flex gap-2">
+            <button className="btn-primary" onClick={() => void sync.onSyncNow()}>Sinkron sekarang</button>
+            <button className="glass-pill" onClick={() => sync.onSave(null)}>Putuskan</button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
+            Simpan data ke repo GitHub <strong>privat</strong> milikmu agar HP dan laptop sama. Buat repo kosong, lalu buat{" "}
+            <a className="underline" href={TOKEN_URL} target="_blank" rel="noreferrer">fine-grained token</a> yang hanya boleh
+            akses repo itu dengan izin <em>Contents: Read and write</em>. Token disimpan hanya di perangkat ini. Jangan dipakai di perangkat bersama.
+          </p>
+          <label className="block text-sm">Repo data
+            <input className="field" placeholder="dewi/data-tracker" value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" />
+          </label>
+          <label className="block text-sm">Token GitHub
+            <input className="field" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+          </label>
+          {msg && (msg.ok
+            ? <p role="status" className="text-sm">{msg.text}</p>
+            : <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{msg.text}</p>)}
+          <div className="flex gap-2">
+            <button type="button" className="glass-pill" onClick={() => void test()}>Tes koneksi</button>
+            <button type="button" className="btn-primary" onClick={save}>Simpan &amp; sinkron</button>
+          </div>
+        </div>
+      )}
+    </GlassCard>
+  );
+}
+
+function readText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("Gagal membaca file."));
+    r.readAsText(file);
+  });
+}
+
+function DataPanel({ data }: { data: SettingsFormProps["data"] }) {
+  const [confirm, setConfirm] = useState("");
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function download() {
+    const blob = new Blob([data.exportJson()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `daily-tracker-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  async function onImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      data.importJson(await readText(file));
+      setNote({ ok: true, text: "Data berhasil digabungkan." });
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof Error ? err.message : "Gagal mengimpor." });
+    }
+  }
+
+  return (
+    <>
+      <GlassCard className="space-y-3 p-4">
         <h2 className="font-medium">Data</h2>
-        <a href="/api/export" download className="glass-pill mt-2 inline-block">Ekspor data (JSON)</a>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="glass-pill" onClick={download}>Ekspor data (JSON)</button>
+          <label className="glass-pill cursor-pointer">
+            Impor data (JSON)
+            <input type="file" accept="application/json,.json" className="sr-only" onChange={onImport} aria-label="Impor data (JSON)" />
+          </label>
+        </div>
+        {note && (note.ok
+          ? <p role="status" className="text-sm">{note.text}</p>
+          : <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{note.text}</p>)}
       </GlassCard>
 
       <GlassCard className="space-y-2 p-4">
         <h2 className="font-medium" style={{ color: "var(--danger)" }}>Zona berbahaya</h2>
-        <p className="text-sm" style={{ color: "var(--fg-muted)" }}>Menghapus akun menghapus semua data secara permanen dan tidak bisa dibatalkan.</p>
+        <p className="text-sm" style={{ color: "var(--fg-muted)" }}>Menghapus semua data di perangkat ini. Jika sinkron GitHub aktif, penghapusan ikut tersinkron.</p>
         <label className="block text-sm">Ketik HAPUS untuk mengonfirmasi
           <input className="field" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
         <button className="btn-primary" style={{ background: "var(--danger)" }} disabled={confirm !== "HAPUS"}
-          onClick={async () => { const r = await actions.deleteAccount(); setDelError(r && "error" in r ? r.error : null); }}>Hapus akun permanen</button>
-        {delError && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{delError}</p>}
+          onClick={() => { data.resetAll(); setConfirm(""); }}>Hapus semua data</button>
       </GlassCard>
-    </div>
+    </>
   );
 }

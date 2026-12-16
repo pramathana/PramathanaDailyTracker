@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { signUp } from "./helpers";
 
 test("buat habit hitungan, tambah, kurangi tak negatif, bertahan setelah reload, skor Today ikut", async ({ page }) => {
-  await signUp(page);
   await page.goto("/habits");
   await page.getByLabel("Kebiasaan baru").fill("Minum air");
   await page.getByLabel("Jenis").selectOption("counter");

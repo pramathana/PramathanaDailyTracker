@@ -1,17 +1,19 @@
-import { requireUser, createClient } from "@/lib/supabase/server";
+"use client";
+import { useStore } from "@/lib/data/store";
 import { SettingsForm } from "@/components/settings/SettingsForm";
-import { updateProfile, deleteAccount } from "./actions";
 
-export default async function SettingsPage() {
-  const user = await requireUser();
-  const supabase = await createClient();
-  const { data: p } = await supabase.from("profiles").select("display_name,tz,theme,perf_mode").eq("id", user.id).single();
+export default function SettingsPage() {
+  const { data, actions, exportJson, importJson, resetAll, sync } = useStore();
+  const { displayName, tz, theme, perfMode } = data.profile;
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Pengaturan</h1>
       <SettingsForm
-        profile={{ displayName: p?.display_name ?? "", tz: p?.tz ?? "Asia/Jakarta", theme: p?.theme ?? "auto", perfMode: p?.perf_mode ?? "auto" }}
-        actions={{ update: updateProfile, deleteAccount }} />
+        profile={{ displayName, tz, theme, perfMode }}
+        onSaveProfile={actions.updateProfile}
+        sync={{ config: sync.config, status: sync.status, onSave: sync.setConfig, onTest: sync.test, onSyncNow: sync.syncNow }}
+        data={{ exportJson, importJson, resetAll }}
+      />
     </div>
   );
 }

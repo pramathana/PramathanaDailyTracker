@@ -1,11 +1,10 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { signUp } from "./helpers";
 
 for (const theme of ["light", "dark"] as const) {
   test(`axe: tanpa pelanggaran serious+ (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("dt-theme", t), theme);
-    await signUp(page);
+    await page.goto("/today");
     for (const path of ["/today", "/habits", "/insights", "/goals", "/balance", "/settings"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");

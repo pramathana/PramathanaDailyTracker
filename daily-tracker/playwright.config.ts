@@ -7,7 +7,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3100" },
   webServer: {
     command: "npm run dev -- -p 3100",
-    url: "http://localhost:3100/login",
+    url: "http://localhost:3100/today",
     reuseExistingServer: true,
     timeout: 120_000,
     env: { NEXT_TELEMETRY_DISABLED: "1" },

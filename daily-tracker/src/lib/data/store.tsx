@@ -171,7 +171,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = {
     ready, data, today, actions,
     exportJson: () => JSON.stringify(dataRef.current, null, 2),
-    importJson: (text) => { const incoming = M.parseAppData(text); commit(mergeData(dataRef.current, incoming)); },
+    importJson: (text) => {
+      const parsed = M.parseAppData(text);
+      const newest = Math.max(Date.now(), ...dataRef.current.tombstones.map((t) => t.deletedAt + 1));
+      const incoming = M.reviveAll(parsed, { ...M.defaultCtx(), now: newest });
+      commit(mergeData(dataRef.current, incoming));
+    },
     resetAll: () => apply((d, c) => M.wipe(d, c)),
     sync: {
       config, status,

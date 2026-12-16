@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { signUp } from "./helpers";
 
 test("tujuan di area Health 50% muncul di roda; hapus area tidak menghapus tujuan", async ({ page }) => {
-  await signUp(page);
   await page.goto("/goals");
   await page.getByLabel("Tujuan baru").fill("Lari 10K");
   await page.getByLabel("Area").selectOption({ label: "Health" });

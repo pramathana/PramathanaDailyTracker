@@ -140,19 +140,16 @@ describe("profile", () => {
 import { wipe, parseAppData } from "./model";
 
 describe("wipe", () => {
-  it("empties everything, tombstones every old id, and re-seeds default areas with new ids", () => {
+  it("removes tasks/habits/logs/goals with tombstones, keeps areas and profile", () => {
     let d = addTask(base(), { title: "a", slot: "morning", date: "2026-12-16" }, ctx(10));
     d = createHabit(d, { name: "h", kind: "check", target: 1, cadence: "daily", perWeek: 3, areaId: null, startDate: "x" }, ctx(10));
     d = logHabit(d, d.habits[0].id, "2026-12-16", 1, ctx(10));
-    const oldIds = [...d.areas, ...d.tasks, ...d.habits, ...d.logs].map((x) => x.id);
+    const ids = [...d.tasks, ...d.habits, ...d.logs].map((x) => x.id);
     const w = wipe(d, ctx(99));
-    expect(w.tasks).toEqual([]);
-    expect(w.habits).toEqual([]);
-    expect(w.logs).toEqual([]);
-    expect(w.areas).toHaveLength(6);
-    expect(w.areas.some((a) => oldIds.includes(a.id))).toBe(false);
-    for (const id of oldIds) expect(w.tombstones.find((t) => t.id === id)?.deletedAt).toBe(99);
-    expect(w.profile.tz).toBe(d.profile.tz);
+    expect([w.tasks, w.habits, w.logs, w.goals]).toEqual([[], [], [], []]);
+    expect(w.areas).toEqual(d.areas);
+    expect(w.profile).toEqual(d.profile);
+    for (const id of ids) expect(w.tombstones.find((t) => t.id === id)?.deletedAt).toBe(99);
   });
 });
 
@@ -163,5 +160,18 @@ describe("parseAppData", () => {
     expect(() => parseAppData("nope")).toThrow();
     expect(() => parseAppData(JSON.stringify({ version: 2 }))).toThrow();
     expect(() => parseAppData(JSON.stringify({ ...d, tasks: "x" }))).toThrow();
+  });
+});
+
+import { reviveAll } from "./model";
+describe("reviveAll", () => {
+  it("stamps every item with now and drops tombstones (explicit restore)", () => {
+    let d = addTask(base(), { title: "a", slot: "morning", date: "2026-12-16" }, ctx(10));
+    d = { ...d, tombstones: [{ id: "x", deletedAt: 5 }] };
+    const r = reviveAll(d, ctx(500));
+    expect(r.tasks[0].updatedAt).toBe(500);
+    expect(r.areas.every((a) => a.updatedAt === 500)).toBe(true);
+    expect(r.tombstones).toEqual([]);
+    expect(r.profile.updatedAt).toBe(d.profile.updatedAt); // profil lokal tidak ditimpa
   });
 });
