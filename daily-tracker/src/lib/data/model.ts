@@ -129,3 +129,29 @@ export function updateProfile(d: AppData, p: { displayName: string; tz: string; 
   try { new Intl.DateTimeFormat("en", { timeZone: p.tz }); tz = p.tz; } catch { /* keep old */ }
   return { ...d, profile: { displayName: p.displayName.trim().slice(0, 80), tz, theme: p.theme, perfMode: p.perfMode, updatedAt: c.now } };
 }
+
+// ---- wipe / import validation
+/** Remove everything (propagating deletes via tombstones), keep profile, re-seed default areas. */
+export function wipe(d: AppData, c: Ctx): AppData {
+  const ids = [...d.areas, ...d.tasks, ...d.habits, ...d.logs, ...d.goals].map((x) => x.id);
+  const fresh = emptyData(d.profile.tz, c);
+  const stones = new Map<string, number>();
+  d.tombstones.forEach((t) => stones.set(t.id, t.deletedAt));
+  ids.forEach((id) => stones.set(id, c.now));
+  return {
+    ...fresh,
+    profile: { ...d.profile, updatedAt: c.now },
+    tombstones: [...stones.entries()].map(([id, deletedAt]) => ({ id, deletedAt })),
+  };
+}
+
+export function parseAppData(text: string): AppData {
+  let v: unknown;
+  try { v = JSON.parse(text); } catch { throw new Error("Bukan file JSON yang valid."); }
+  const d = v as Partial<AppData> | null;
+  if (!d || d.version !== 1 || !d.profile || !Array.isArray(d.areas) || !Array.isArray(d.tasks) || !Array.isArray(d.habits) ||
+      !Array.isArray(d.logs) || !Array.isArray(d.goals) || !Array.isArray(d.tombstones)) {
+    throw new Error("Format data tidak dikenali.");
+  }
+  return d as AppData;
+}

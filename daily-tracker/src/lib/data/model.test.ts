@@ -136,3 +136,32 @@ describe("profile", () => {
     expect(d.profile).toMatchObject({ displayName: "Dewi", tz: "Asia/Makassar", theme: "dark", perfMode: "lite", updatedAt: 3000 });
   });
 });
+
+import { wipe, parseAppData } from "./model";
+
+describe("wipe", () => {
+  it("empties everything, tombstones every old id, and re-seeds default areas with new ids", () => {
+    let d = addTask(base(), { title: "a", slot: "morning", date: "2026-12-16" }, ctx(10));
+    d = createHabit(d, { name: "h", kind: "check", target: 1, cadence: "daily", perWeek: 3, areaId: null, startDate: "x" }, ctx(10));
+    d = logHabit(d, d.habits[0].id, "2026-12-16", 1, ctx(10));
+    const oldIds = [...d.areas, ...d.tasks, ...d.habits, ...d.logs].map((x) => x.id);
+    const w = wipe(d, ctx(99));
+    expect(w.tasks).toEqual([]);
+    expect(w.habits).toEqual([]);
+    expect(w.logs).toEqual([]);
+    expect(w.areas).toHaveLength(6);
+    expect(w.areas.some((a) => oldIds.includes(a.id))).toBe(false);
+    for (const id of oldIds) expect(w.tombstones.find((t) => t.id === id)?.deletedAt).toBe(99);
+    expect(w.profile.tz).toBe(d.profile.tz);
+  });
+});
+
+describe("parseAppData", () => {
+  it("accepts a valid export and rejects junk", () => {
+    const d = base();
+    expect(parseAppData(JSON.stringify(d))).toEqual(d);
+    expect(() => parseAppData("nope")).toThrow();
+    expect(() => parseAppData(JSON.stringify({ version: 2 }))).toThrow();
+    expect(() => parseAppData(JSON.stringify({ ...d, tasks: "x" }))).toThrow();
+  });
+});

@@ -1,5 +1,5 @@
 import { mergeData } from "@/lib/data/merge";
-import type { AppData } from "@/lib/data/model";
+import { parseAppData, type AppData } from "@/lib/data/model";
 
 export type SyncConfig = { token: string; repo: string; path: string; branch: string };
 export type SyncErrorCode = "auth" | "notfound" | "network" | "conflict" | "format" | "unknown";
@@ -66,14 +66,14 @@ function fail(res: Response): never {
 }
 
 function parseData(text: string): AppData {
-  let v: unknown;
-  try { v = JSON.parse(text); } catch { throw new SyncError("format", "File data di GitHub rusak (bukan JSON). Perbaiki manual; aplikasi tidak menimpanya."); }
-  const d = v as Partial<AppData>;
-  if (!d || d.version !== 1 || !d.profile || !Array.isArray(d.tasks) || !Array.isArray(d.habits) || !Array.isArray(d.logs) ||
-      !Array.isArray(d.goals) || !Array.isArray(d.areas) || !Array.isArray(d.tombstones)) {
-    throw new SyncError("format", "Format file data di GitHub tidak dikenali.");
+  try {
+    return parseAppData(text);
+  } catch (e) {
+    const notJson = e instanceof Error && e.message.startsWith("Bukan");
+    throw new SyncError("format", notJson
+      ? "File data di GitHub rusak (bukan JSON). Perbaiki manual; aplikasi tidak menimpanya."
+      : "Format file data di GitHub tidak dikenali.");
   }
-  return d as AppData;
 }
 
 async function read(cfg: SyncConfig, f: F): Promise<{ data: AppData | null; sha: string | null }> {
