@@ -23,6 +23,9 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC.some((p) => path === p || path.startsWith(p + "/"));
 
+  if (!data.user && path.startsWith("/api/")) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   if (!data.user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
   }

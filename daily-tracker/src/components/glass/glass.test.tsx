@@ -33,3 +33,15 @@ describe("theme", () => {
     expect(getTheme()).toBe("auto");
   });
 });
+
+import { setPerf, getPerf } from "@/lib/theme";
+describe("perf mode", () => {
+  it("lite sets data-perf=lite and persists; full removes it", () => {
+    setPerf("lite");
+    expect(document.documentElement.dataset.perf).toBe("lite");
+    expect(getPerf()).toBe("lite");
+    setPerf("full");
+    expect(document.documentElement.dataset.perf).toBeUndefined();
+    expect(getPerf()).toBe("full");
+  });
+});

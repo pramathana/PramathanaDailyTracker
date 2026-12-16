@@ -21,7 +21,19 @@ export function setTheme(t: Theme): void {
   document.documentElement.dataset.theme = resolve(t);
 }
 
-export function setPerfMode(lite: boolean): void {
+export type Perf = "auto" | "lite" | "full";
+const PERF_KEY = "dt-perf";
+
+export function getPerf(): Perf {
+  if (typeof localStorage === "undefined") return "auto";
+  const v = localStorage.getItem(PERF_KEY);
+  return v === "lite" || v === "full" || v === "auto" ? v : "auto";
+}
+
+/** auto: mode ringan untuk perangkat lemah (<=4 inti), dipasang awal oleh skrip di layout. */
+export function setPerf(p: Perf): void {
+  localStorage.setItem(PERF_KEY, p);
+  const lite = p === "lite" || (p === "auto" && (navigator.hardwareConcurrency ?? 8) <= 4);
   if (lite) document.documentElement.dataset.perf = "lite";
   else delete document.documentElement.dataset.perf;
 }
