@@ -1,5 +1,17 @@
-import { GlassCard } from "@/components/glass/GlassCard";
+import { requireUser } from "@/lib/supabase/server";
+import { loadBalance } from "@/lib/data/balance";
+import { LifeWheel } from "@/components/balance/LifeWheel";
+import { AreaEditor } from "@/components/balance/AreaEditor";
+import { createArea, renameArea, deleteArea } from "./actions";
 
-export default function Page() {
-  return <GlassCard className="p-6">Segera hadir</GlassCard>;
+export default async function BalancePage() {
+  const user = await requireUser();
+  const { areas, scores } = await loadBalance(user.id);
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold">Keseimbangan hidup</h1>
+      <LifeWheel areas={areas} scores={scores} />
+      <AreaEditor areas={areas} actions={{ create: createArea, rename: renameArea, remove: deleteArea }} />
+    </div>
+  );
 }
