@@ -11,7 +11,7 @@ const base = () => emptyData("Asia/Jakarta", ctx());
 describe("emptyData", () => {
   it("has 6 default areas and the given timezone", () => {
     const d = base();
-    expect(d.areas.map((a) => a.name)).toEqual(["Health", "Mind", "Money", "Work", "Love", "Family"]);
+    expect(d.areas.map((a) => a.name)).toEqual(["Kesehatan", "Pikiran", "Keuangan", "Pekerjaan", "Cinta", "Keluarga"]);
     expect(d.profile.tz).toBe("Asia/Jakarta");
     expect(d.tasks).toEqual([]);
   });

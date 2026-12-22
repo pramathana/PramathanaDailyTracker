@@ -1,16 +1,29 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { seedFilled } from "./seed";
 
 for (const theme of ["light", "dark"] as const) {
   test(`axe: tanpa pelanggaran serious+ (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("dt-theme", t), theme);
     await page.goto("/today");
-    for (const path of ["/today", "/habits", "/insights", "/goals", "/balance", "/settings"]) {
+    for (const path of ["/today", "/calendar", "/habits", "/journal", "/goals", "/balance", "/insights", "/settings"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       const bad = res.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
       expect(bad.map((v) => `${path}: ${v.id} (${v.nodes.length})`), `${path} ${theme}`).toEqual([]);
+    }
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`axe: semua halaman terisi (${theme})`, async ({ page }) => {
+    await seedFilled(page, theme);
+    for (const path of ["/today", "/calendar", "/habits", "/journal", "/goals", "/insights"]) {
+      await page.goto(path);
+      await page.locator('main[aria-busy="false"]').waitFor();
+      const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`), path).toEqual([]);
     }
   });
 }

@@ -30,7 +30,7 @@ async function connect(page: Page) {
   await page.getByLabel("Repo data").fill("dewi/data-tracker");
   await page.getByLabel("Token GitHub").fill("github_pat_TEST");
   await page.getByRole("button", { name: "Simpan & sinkron" }).click();
-  await expect(page.getByText(/Tersinkron/)).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("main").getByText(/Tersinkron/)).toBeVisible({ timeout: 15000 });
 }
 
 test("dua perangkat berbagi data lewat GitHub", async ({ browser }) => {
@@ -43,7 +43,7 @@ test("dua perangkat berbagi data lewat GitHub", async ({ browser }) => {
   // HP: buat tugas lalu sambungkan
   await p1.goto("/today");
   await p1.getByLabel("Tugas baru").fill("Lari pagi");
-  await p1.getByRole("button", { name: "Tambah" }).click();
+  await p1.getByRole("button", { name: "Tambah tugas" }).click();
   await expect(p1.getByRole("checkbox", { name: "Lari pagi" })).toBeVisible();
   await connect(p1);
   expect(gh.store.puts).toBeGreaterThan(0);
@@ -57,12 +57,13 @@ test("dua perangkat berbagi data lewat GitHub", async ({ browser }) => {
   await expect(p2.getByRole("checkbox", { name: "Lari pagi" })).toBeVisible();
 
   // Laptop menambah tugas → tersinkron → HP melihatnya setelah sinkron
+  await p2.getByRole("button", { name: "Tulis tugas baru" }).click();
   await p2.getByLabel("Tugas baru").fill("Baca buku");
-  await p2.getByRole("button", { name: "Tambah" }).click();
+  await p2.getByRole("button", { name: "Tambah tugas" }).click();
   await expect.poll(() => gh.store.content ?? "", { timeout: 15000 }).toContain("Baca buku");
   await p1.goto("/settings");
   await p1.getByRole("button", { name: "Sinkron sekarang" }).click();
-  await expect(p1.getByText(/Tersinkron/)).toBeVisible();
+  await expect(p1.locator("main").getByText(/Tersinkron/)).toBeVisible();
   await p1.goto("/today");
   await expect(p1.getByRole("checkbox", { name: "Baca buku" })).toBeVisible();
 
@@ -75,7 +76,7 @@ test("token salah menampilkan pesan, data lokal tetap utuh", async ({ page, cont
     r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 401, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,PUT,OPTIONS", "content-type": "application/json" }, body: "{}" }));
   await page.goto("/today");
   await page.getByLabel("Tugas baru").fill("Tetap ada");
-  await page.getByRole("button", { name: "Tambah" }).click();
+  await page.getByRole("button", { name: "Tambah tugas" }).click();
   await page.goto("/settings");
   await page.getByLabel("Repo data").fill("dewi/data-tracker");
   await page.getByLabel("Token GitHub").fill("salah");
@@ -88,7 +89,7 @@ test("token salah menampilkan pesan, data lokal tetap utuh", async ({ page, cont
 test("ekspor lalu impor memindahkan data; hapus semua data mengosongkan", async ({ page }) => {
   await page.goto("/today");
   await page.getByLabel("Tugas baru").fill("Bawa pindah");
-  await page.getByRole("button", { name: "Tambah" }).click();
+  await page.getByRole("button", { name: "Tambah tugas" }).click();
   await page.goto("/settings");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Ekspor data (JSON)" }).click()]);
   const path = await dl.path();

@@ -7,7 +7,7 @@ export function getTheme(): Theme {
   return v === "light" || v === "dark" || v === "auto" ? v : "auto";
 }
 
-function resolve(t: Theme): "light" | "dark" {
+export function resolveTheme(t: Theme): "light" | "dark" {
   if (t !== "auto") return t;
   const dark =
     typeof window !== "undefined" &&
@@ -18,7 +18,7 @@ function resolve(t: Theme): "light" | "dark" {
 
 export function setTheme(t: Theme): void {
   localStorage.setItem(KEY, t);
-  document.documentElement.dataset.theme = resolve(t);
+  document.documentElement.dataset.theme = resolveTheme(t);
 }
 
 export type Perf = "auto" | "lite" | "full";

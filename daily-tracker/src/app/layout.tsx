@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Outfit } from "next/font/google";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
 import { BASE_PATH } from "@/lib/basePath";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const text = Outfit({ variable: "--font-text", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   manifest: `${BASE_PATH}/manifest.webmanifest`,
@@ -13,6 +12,13 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Tracker" },
   title: "Daily Tracker",
   description: "Tracker harian: tugas, kebiasaan, tujuan, dan keseimbangan hidup.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e6eef1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c2e3e" },
+  ],
 };
 
 // Terapkan tema & mode ringan sebelum render pertama agar tidak berkedip.
@@ -23,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="id"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${text.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />

@@ -1,4 +1,5 @@
 import { GlassCard } from "@/components/glass/GlassCard";
+import { areaColor } from "@/lib/color";
 
 export type Area = { id: string; name: string; color: string; position: number };
 
@@ -19,8 +20,8 @@ export function LifeWheel({ areas, scores }: { areas: Area[]; scores: Record<str
   const step = (Math.PI * 2) / areas.length;
   const label = `Roda keseimbangan: ${areas.map((a) => `${a.name} ${clamp(scores[a.id] ?? 0)}%`).join(", ")}`;
   return (
-    <GlassCard className="grid items-center gap-6 p-6 md:grid-cols-[auto_1fr]">
-      <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} className="mx-auto w-full max-w-72">
+    <GlassCard as="section" className="grid items-center gap-6 p-6 sm:p-7 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-12">
+      <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} className="mx-auto w-full max-w-76">
         {[0.25, 0.5, 0.75, 1].map((f) => (
           <circle key={f} cx={c} cy={c} r={R * f} fill="none" stroke="var(--ring-track)" />
         ))}
@@ -30,17 +31,17 @@ export function LifeWheel({ areas, scores }: { areas: Area[]; scores: Record<str
           return (
             <g key={a.id}>
               <path d={wedge(c, c, R, a0, a1)} fill="none" stroke="var(--ring-track)" />
-              {s > 0 && <path d={wedge(c, c, (R * s) / 100, a0, a1)} fill={a.color} fillOpacity={0.75} stroke="var(--solid)" />}
+              {s > 0 && <path className="wedge" style={{ transformOrigin: `${c}px ${c}px`, animationDelay: `${i * 60}ms` }} d={wedge(c, c, (R * s) / 100, a0, a1)} fill={areaColor(a.color)} fillOpacity={0.9} stroke="var(--solid)" />}
             </g>
           );
         })}
       </svg>
-      <ul className="space-y-2">
+      <ul className="divide">
         {areas.map((a) => (
-          <li key={a.id} className="flex items-center gap-3">
-            <span className="h-3 w-3 rounded-full" style={{ background: a.color }} aria-hidden />
-            <span className="flex-1">{a.name}</span>
-            <span className="tabular-nums font-medium">{clamp(scores[a.id] ?? 0)}%</span>
+          <li key={a.id} className="flex items-center gap-3 py-2.5">
+            <span className="dot" style={{ background: areaColor(a.color) }} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{a.name}</span>
+            {scores[a.id] === undefined ? <span className="muted text-sm">Belum ada tujuan atau kebiasaan</span> : <span className="text-xl font-semibold tabular-nums tracking-tight">{clamp(scores[a.id])}%</span>}
           </li>
         ))}
       </ul>

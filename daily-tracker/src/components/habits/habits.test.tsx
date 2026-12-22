@@ -1,66 +1,75 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HabitsView, type HabitVM } from "./HabitsView";
+import HabitsPage from "@/app/(app)/habits/page";
+import { addDays, weekday } from "@/domain/dates";
+import { weekDates } from "@/domain/habits";
+import { Data, TODAY, button, menu, saved, show } from "@/test/page";
 
-const base: HabitVM = {
-  id: "h1", name: "Minum air", kind: "counter", target: 3, cadence: "daily", perWeek: 3,
-  startDate: "2026-12-10", logs: [],
-};
-const noop = async () => {};
-const actions = { create: noop, log: noop, reset: noop, remove: noop };
-const TODAY = "2026-12-16";
+const START = addDays(TODAY, -20);
+const tab = (name: string) => userEvent.click(screen.getByRole("radio", { name }));
 
-describe("HabitsView", () => {
-  it("counter '−' at 0 stays 0 and does not call log with a negative value", async () => {
-    const log = vi.fn(async () => {});
-    render(<HabitsView habits={[base]} today={TODAY} actions={{ ...actions, log }} areas={[]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Kurangi Minum air" }));
-    expect(log).not.toHaveBeenCalled();
-    expect(screen.getByText("0 / 3")).toBeInTheDocument();
+describe("Kebiasaan", () => {
+  it("pengguna baru langsung melihat ide, dan memilih satu tidak menutup daftarnya", async () => {
+    show(<HabitsPage />);
+    await userEvent.click(button(/Pakai Meditasi 5 menit/));
+    expect(button(/Pakai Baca buku/)).toBeInTheDocument();
+    await tab("Hari");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Meditasi 5 menit" }));
+    expect(saved().logs[0]).toMatchObject({ date: TODAY, value: 1 });
   });
-
-  it("counter '+' increments and calls log(id, today, 1)", async () => {
-    const log = vi.fn(async () => {});
-    render(<HabitsView habits={[base]} today={TODAY} actions={{ ...actions, log }} areas={[]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Tambah Minum air" }));
-    expect(log).toHaveBeenCalledWith("h1", TODAY, 1);
-    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+  it("hitungan: kurang mati di nol, centang mengisi penuh targetnya", async () => {
+    show(<HabitsPage />, new Data().habit("Minum air", { kind: "counter", target: 3 }));
+    expect(button("Kurangi Minum air")).toBeDisabled();
+    await userEvent.click(button("Tambah Minum air"));
+    expect(screen.getByText("1/3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Minum air" }));
+    expect(screen.getByText("3/3")).toBeInTheDocument();
   });
-
-  it("shows Selesai when target is reached", () => {
-    render(<HabitsView habits={[{ ...base, logs: [{ date: TODAY, value: 3 }] }]} today={TODAY} actions={actions} areas={[]} />);
-    expect(screen.getByText("Selesai")).toBeInTheDocument();
+  it("dikelompokkan per area dengan jumlah selesai", () => {
+    const d = new Data();
+    show(<HabitsPage />, d.habit("Yoga", { areaId: d.d.areas[0].id }).log(TODAY).habit("Bebas"));
+    expect(screen.getByRole("heading", { name: "Kesehatan" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tanpa area" })).toBeInTheDocument();
+    expect(screen.getByText("1/1")).toBeInTheDocument();
   });
-
-  it("check habit toggles via checkbox", async () => {
-    const log = vi.fn(async () => {});
-    const h: HabitVM = { ...base, id: "h2", name: "Gym", kind: "check", target: 1 };
-    render(<HabitsView habits={[h]} today={TODAY} actions={{ ...actions, log }} areas={[]} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Gym" }));
-    expect(log).toHaveBeenCalledWith("h2", TODAY, 1);
+  it("'hari tanpa' menghitung hari dan bisa dimulai ulang, lalu diurungkan", async () => {
+    show(<HabitsPage />, new Data().habit("Bebas gula", { kind: "without", startDate: addDays(TODAY, -6) }));
+    expect(screen.getByText("Bertahan 6 hari")).toBeInTheDocument();
+    await menu("Bebas gula", "Mulai ulang hitungan");
+    expect(screen.getByText("Bertahan 0 hari")).toBeInTheDocument();
+    await userEvent.click(button("Urungkan"));
+    expect(screen.getByText("Bertahan 6 hari")).toBeInTheDocument();
   });
-
-  it("'without' habit shows days since start", () => {
-    const h: HabitVM = { ...base, id: "h3", name: "Bebas gula", kind: "without", target: 1 };
-    render(<HabitsView habits={[h]} today={TODAY} actions={actions} areas={[]} />);
-    expect(screen.getByText("6 hari")).toBeInTheDocument();
+  it("mengubah nama tanpa menawarkan ganti jenis", async () => {
+    show(<HabitsPage />, new Data().habit("Minum air", { kind: "counter", target: 3 }));
+    await menu("Minum air", "Ubah");
+    expect(screen.queryByRole("radiogroup", { name: "Jenis" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Nama kebiasaan"), " putih");
+    fireEvent.change(screen.getByLabelText("Target sehari"), { target: { value: "8" } });
+    await userEvent.click(button("Simpan"));
+    expect(saved().habits[0]).toMatchObject({ name: "Minum air putih", target: 8, kind: "counter" });
   });
-
-  it("shows the daily streak from logs", () => {
-    const h: HabitVM = { ...base, id: "h2", name: "Gym", kind: "check", target: 1,
-      logs: [{ date: "2026-12-14", value: 1 }, { date: "2026-12-15", value: 1 }, { date: "2026-12-16", value: 1 }] };
-    render(<HabitsView habits={[h]} today={TODAY} actions={actions} areas={[]} />);
-    expect(screen.getByText("🔥 3 hari")).toBeInTheDocument();
+  it("menambah dari kolom area langsung memakai area itu, dengan jumlah per pekan", async () => {
+    const d = new Data();
+    show(<HabitsPage />, d.habit("Yoga", { areaId: d.d.areas[0].id }));
+    await userEvent.click(button("Tambah kebiasaan di Kesehatan"));
+    await userEvent.type(screen.getByLabelText("Kebiasaan baru"), "Renang");
+    await userEvent.click(screen.getByRole("radio", { name: "Beberapa kali sepekan" }));
+    fireEvent.change(screen.getByLabelText("Kali sepekan"), { target: { value: "2" } });
+    await userEvent.click(button("Tambah kebiasaan"));
+    expect(saved().habits[1]).toMatchObject({ name: "Renang", cadence: "weekly", perWeek: 2, areaId: saved().areas[0].id });
   });
-
-  it("week grid marks the days that were done", () => {
-    const h: HabitVM = { ...base, id: "h2", name: "Gym", kind: "check", target: 1, logs: [{ date: "2026-12-15", value: 1 }] };
-    render(<HabitsView habits={[h]} today={TODAY} actions={actions} areas={[]} />);
-    expect(screen.getAllByTestId("day-done")).toHaveLength(1);
-  });
-
-  it("renders an empty state without habits", () => {
-    render(<HabitsView habits={[]} today={TODAY} actions={actions} areas={[]} />);
-    expect(screen.getByText(/Belum ada kebiasaan/)).toBeInTheDocument();
+  it("tabel pekan: hari lewat bisa dicatat susulan, hari depan terkunci", async () => {
+    show(<HabitsPage />, new Data().habit("Yoga", { startDate: START }));
+    await tab("Pekan");
+    await userEvent.click(button("Pekan sebelumnya"));
+    const monday = weekDates(addDays(TODAY, -7))[0];
+    await userEvent.click(button(`Yoga, ${weekday(monday)}`));
+    expect(saved().logs[0]).toMatchObject({ date: monday, value: 1 });
+    await userEvent.click(button(`Yoga, ${weekday(monday)}`));
+    expect(saved().logs[0]).toMatchObject({ date: monday, value: 0 });
+    await userEvent.click(button("Kembali ke hari ini"));
+    const last = weekDates(TODAY)[6];
+    if (last > TODAY) expect(button(`Yoga, ${weekday(last)}`)).toBeDisabled();
   });
 });

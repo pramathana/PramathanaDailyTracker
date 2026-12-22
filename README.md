@@ -1,7 +1,18 @@
 # Daily Tracker
 
-Tracker harian (tugas, kebiasaan, tujuan tahunan, keseimbangan hidup, insight) dengan tampilan Glass UI.
+Tracker harian (tugas, kebiasaan, tujuan tahunan, keseimbangan hidup, insight) dengan tampilan Glass UI bertema biru laut.
 Tanpa login, tanpa backend, tanpa Docker. Data tersimpan di browser dan bisa disinkronkan ke repo GitHub milikmu sendiri.
+
+## Halaman
+- **Hari ini**: tumpukan batu yang terisi seiring selesai, strip pekan (pilih hari untuk mencatat susulan atau merencanakan), kemajuan per area, jadwal berjam, pelacak, kebiasaan, dan rencana 7 hari ke depan.
+- **Kalender**: satu bulan penuh dengan tugas dan skor tiap hari, plus sorotan bulan ini.
+- **Kebiasaan**: tampilan Hari, Pekan (tabel tujuh hari), dan Ide kebiasaan siap pakai.
+- **Jurnal**: satu lembar per hari, tersimpan sendiri.
+- **Tujuan, Keseimbangan, Insight**: kemajuan setahun, roda enam area hidup, dan tren.
+
+Semua penghapusan bisa diurungkan selama 8 detik. Setelah sekali dibuka, semua halaman bisa dipakai tanpa internet.
+Perpindahan halaman, tab, hari, dan menu beranimasi; mengikuti setelan "kurangi gerakan" di perangkat.
+Tema terang/gelap ada di kanan atas; efek kaca Ringan (untuk perangkat lambat) di Pengaturan.
 
 ## Jalankan di komputer
 ```powershell
@@ -9,7 +20,7 @@ cd daily-tracker
 npm install --legacy-peer-deps
 npm run dev      # http://localhost:3000
 npm test         # unit test
-npm run e2e      # uji di browser (Playwright)
+npm run e2e      # uji di browser (Playwright); set E2E_PORT=3000 bila server dev sudah menyala
 ```
 
 ## Deploy ke GitHub Pages

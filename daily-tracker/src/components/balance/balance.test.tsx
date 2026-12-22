@@ -12,11 +12,11 @@ describe("LifeWheel", () => {
     render(<LifeWheel areas={areas} scores={{}} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(6);
   });
-  it("area without data shows 0% and the wheel is still rendered", () => {
+  it("area tanpa isi disebut begitu, bukan 0% yang terbaca seperti gagal", () => {
     render(<LifeWheel areas={areas} scores={{ a0: 80 }} />);
     const rows = screen.getAllByRole("listitem");
     expect(within(rows[0]).getByText("80%")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("0%")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Belum ada tujuan atau kebiasaan")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Roda keseimbangan/ })).toBeInTheDocument();
   });
   it("clamps out-of-range scores", () => {

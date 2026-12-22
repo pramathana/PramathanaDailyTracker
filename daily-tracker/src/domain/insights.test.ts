@@ -3,12 +3,12 @@ import { trend, atRiskHabits, heatmapCells, buildDailyScores } from "./insights"
 const T = "2026-12-16";
 
 describe("trend", () => {
-  it("returns exactly 7 points for 7 days; missing days are 0", () => {
+  it("returns exactly 7 points for 7 days; hari tanpa data null", () => {
     const r = trend([{ date: "2026-12-16", score: 80 }, { date: "2026-12-14", score: 50 }], 7, T);
     expect(r).toHaveLength(7);
     expect(r[0].date).toBe("2026-12-10");
     expect(r[6]).toEqual({ date: "2026-12-16", score: 80 });
-    expect(r.find((p) => p.date === "2026-12-11")!.score).toBe(0);
+    expect(r.find((p) => p.date === "2026-12-11")!.score).toBeNull();
   });
   it("30 days gives 30 points", () => expect(trend([], 30, T)).toHaveLength(30));
 });

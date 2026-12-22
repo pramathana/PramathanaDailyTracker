@@ -9,7 +9,7 @@ export default function BalancePage() {
   const { areas, scores } = selectBalance(data, today);
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Keseimbangan hidup</h1>
+      <h1 className="page-title">Keseimbangan hidup</h1>
       <LifeWheel areas={areas} scores={scores} />
       <AreaEditor
         areas={areas}

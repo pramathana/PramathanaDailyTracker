@@ -60,11 +60,11 @@ describe("selectBalance", () => {
 });
 
 describe("selectInsights", () => {
-  it("brand-new user: 7/30 points of 0, all-clear attention", () => {
+  it("brand-new user: titik kosong (bukan 0), all-clear attention", () => {
     const r = selectInsights(base(), TODAY);
     expect(r.week).toHaveLength(7);
     expect(r.month).toHaveLength(30);
-    expect(r.week.every((p) => p.score === 0)).toBe(true);
+    expect(r.week.every((p) => p.score === null)).toBe(true);
     expect(r.attention).toEqual([]);
   });
   it("shows today's score and flags a 3-day streak not yet done today", () => {
@@ -74,6 +74,6 @@ describe("selectInsights", () => {
     for (const day of ["2026-12-13", "2026-12-14", "2026-12-15"]) d = logHabit(d, d.habits[0].id, day, 1, c());
     const r = selectInsights(d, TODAY);
     expect(r.week.at(-1)!.score).toBe(50); // task done, habit not yet
-    expect(r.attention).toEqual([{ id: d.habits[0].id, name: "Gym", streak: 3 }]);
+    expect(r.attention).toEqual([{ id: d.habits[0].id, name: "Gym", streak: 3, unit: "hari" }]);
   });
 });

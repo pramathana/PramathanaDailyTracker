@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { GlassCard } from "@/components/glass/GlassCard";
 import { setTheme, setPerf } from "@/lib/theme";
+import { downloadJson } from "@/lib/download";
 import { parseRepo, type SyncConfig } from "@/lib/sync/github";
 import type { Theme, Perf } from "@/lib/data/model";
 
@@ -18,7 +19,7 @@ export type SettingsFormProps = {
     onTest: (c: SyncConfig) => Promise<void>;
     onSyncNow: () => Promise<void>;
   };
-  data: { exportJson: () => string; importJson: (text: string) => void; resetAll: () => void };
+  data: { exportJson: () => string; importJson: (text: string) => void; resetAll: () => void; backupAt?: number | null };
 };
 
 const ZONES = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "Asia/Singapore", "UTC"];
@@ -39,8 +40,10 @@ export function SettingsForm({ profile, onSaveProfile, sync, data }: SettingsFor
   }
 
   return (
-    <div className="space-y-4">
-      <GlassCard className="p-4">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="min-w-0 space-y-4">
+      <GlassCard className="p-5">
+        <h2 className="card-title mb-3">Profil dan tampilan</h2>
         <form onSubmit={saveProfile} className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Nama
             <input className="field" value={p.displayName} onChange={(e) => { setSaved(false); setP({ ...p, displayName: e.target.value }); }} />
@@ -68,7 +71,8 @@ export function SettingsForm({ profile, onSaveProfile, sync, data }: SettingsFor
       </GlassCard>
 
       <SyncPanel sync={sync} />
-      <DataPanel data={data} />
+      </div>
+      <div className="min-w-0 space-y-4"><DataPanel data={data} /></div>
     </div>
   );
 }
@@ -106,21 +110,21 @@ function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
   }
 
   return (
-    <GlassCard className="space-y-3 p-4">
-      <h2 className="font-medium">Sinkron GitHub</h2>
+    <GlassCard className="space-y-3 p-5">
+      <h2 className="card-title">Sinkron GitHub</h2>
       {cfg ? (
         <div className="space-y-2">
-          <p className="text-sm">Terhubung ke <strong>{cfg.repo}</strong> <span style={{ color: "var(--fg-muted)" }}>({cfg.path})</span></p>
-          <p className="text-sm" role="status" style={{ color: "var(--fg-muted)" }}>{statusText(sync.status)}</p>
+          <p className="text-sm">Terhubung ke <strong>{cfg.repo}</strong> <span className="muted">({cfg.path})</span></p>
+          <p className="muted text-sm" role="status">{statusText(sync.status)}</p>
           {sync.status.state === "error" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{sync.status.message}</p>}
           <div className="flex gap-2">
             <button className="btn-primary" onClick={() => void sync.onSyncNow()}>Sinkron sekarang</button>
-            <button className="glass-pill" onClick={() => sync.onSave(null)}>Putuskan</button>
+            <button className="btn-plain" onClick={() => sync.onSave(null)}>Putuskan</button>
           </div>
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm" style={{ color: "var(--fg-muted)" }}>
+          <p className="text-sm muted">
             Simpan data ke repo GitHub <strong>privat</strong> milikmu agar HP dan laptop sama. Buat repo kosong, lalu buat{" "}
             <a className="underline" href={TOKEN_URL} target="_blank" rel="noreferrer">fine-grained token</a> yang hanya boleh
             akses repo itu dengan izin <em>Contents: Read and write</em>. Token disimpan hanya di perangkat ini. Jangan dipakai di perangkat bersama.
@@ -135,7 +139,7 @@ function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
             ? <p role="status" className="text-sm">{msg.text}</p>
             : <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{msg.text}</p>)}
           <div className="flex gap-2">
-            <button type="button" className="glass-pill" onClick={() => void test()}>Tes koneksi</button>
+            <button type="button" className="btn-plain" onClick={() => void test()}>Tes koneksi</button>
             <button type="button" className="btn-primary" onClick={save}>Simpan &amp; sinkron</button>
           </div>
         </div>
@@ -157,15 +161,6 @@ function DataPanel({ data }: { data: SettingsFormProps["data"] }) {
   const [confirm, setConfirm] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  function download() {
-    const blob = new Blob([data.exportJson()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `daily-tracker-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
   async function onImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -180,11 +175,15 @@ function DataPanel({ data }: { data: SettingsFormProps["data"] }) {
 
   return (
     <>
-      <GlassCard className="space-y-3 p-4">
-        <h2 className="font-medium">Data</h2>
+      <GlassCard className="space-y-3 p-5">
+        <h2 className="card-title">Data</h2>
+        <p className="muted text-sm">
+          {data.backupAt ? `Cadangan terakhir ${new Date(data.backupAt).toLocaleDateString("id-ID", { dateStyle: "long" })}.` : "Belum pernah dicadangkan dari perangkat ini."}{" "}
+          Impor menggabungkan isi file dengan data yang sudah ada.
+        </p>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="glass-pill" onClick={download}>Ekspor data (JSON)</button>
-          <label className="glass-pill cursor-pointer">
+          <button className="btn-plain" onClick={() => downloadJson(data.exportJson())}>Ekspor data (JSON)</button>
+          <label className="btn-plain inline-flex items-center">
             Impor data (JSON)
             <input type="file" accept="application/json,.json" className="sr-only" onChange={onImport} aria-label="Impor data (JSON)" />
           </label>
@@ -194,13 +193,13 @@ function DataPanel({ data }: { data: SettingsFormProps["data"] }) {
           : <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{note.text}</p>)}
       </GlassCard>
 
-      <GlassCard className="space-y-2 p-4">
-        <h2 className="font-medium" style={{ color: "var(--danger)" }}>Zona berbahaya</h2>
-        <p className="text-sm" style={{ color: "var(--fg-muted)" }}>Menghapus semua data di perangkat ini. Jika sinkron GitHub aktif, penghapusan ikut tersinkron.</p>
+      <GlassCard className="space-y-3 p-5">
+        <h2 className="card-title" style={{ color: "var(--danger)" }}>Zona berbahaya</h2>
+        <p className="text-sm muted">Menghapus semua data di perangkat ini. Jika sinkron GitHub aktif, penghapusan ikut tersinkron.</p>
         <label className="block text-sm">Ketik HAPUS untuk mengonfirmasi
           <input className="field" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
-        <button className="btn-primary" style={{ background: "var(--danger)" }} disabled={confirm !== "HAPUS"}
+        <button className="btn-primary danger" disabled={confirm !== "HAPUS"}
           onClick={() => { data.resetAll(); setConfirm(""); }}>Hapus semua data</button>
       </GlassCard>
     </>

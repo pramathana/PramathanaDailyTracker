@@ -79,14 +79,19 @@ function parseData(text: string): AppData {
 async function read(cfg: SyncConfig, f: F): Promise<{ data: AppData | null; sha: string | null }> {
   const c = ctx(cfg);
   const url = `${c.file}${cfg.branch ? `?ref=${encodeURIComponent(cfg.branch)}` : ""}`;
-  const res = await call(f, url, cfg);
+  const res = await call(f, url, cfg, { headers: { Accept: "application/vnd.github.object+json" } });
   if (res.status === 404) {
     const repo = await call(f, c.base, cfg);
     if (!repo.ok) fail(repo); // repo missing / no access
     return { data: null, sha: null }; // repo fine, file not created yet
   }
   if (!res.ok) fail(res);
-  const body = (await res.json()) as { content: string; sha: string };
+  const body = (await res.json()) as { content: string; sha: string; encoding?: string };
+  if (body.encoding === "none") { // di atas 1 MB GitHub mengosongkan isi; ambil lewat format raw (sampai 100 MB)
+    const raw = await call(f, url, cfg, { headers: { Accept: "application/vnd.github.raw+json" } });
+    if (!raw.ok) fail(raw);
+    return { data: parseData(await raw.text()), sha: body.sha };
+  }
   return { data: parseData(b64ToUtf8(body.content)), sha: body.sha };
 }
 
@@ -96,7 +101,7 @@ async function write(cfg: SyncConfig, f: F, data: AppData, sha: string | null) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message: `Daily Tracker: sinkron ${new Date().toISOString()}`,
-      content: utf8ToB64(JSON.stringify(data, null, 2)),
+      content: utf8ToB64(JSON.stringify(data)),
       ...(sha ? { sha } : {}),
       ...(cfg.branch ? { branch: cfg.branch } : {}),
     }),
