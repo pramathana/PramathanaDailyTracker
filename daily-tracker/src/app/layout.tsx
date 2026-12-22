@@ -8,7 +8,7 @@ const text = Outfit({ variable: "--font-text", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   manifest: `${BASE_PATH}/manifest.webmanifest`,
-  icons: { apple: `${BASE_PATH}/icons/apple-touch-icon.png` },
+  // ikon tab dan iPhone: app/icon.svg, favicon.ico, apple-icon.png. Mengisi `icons` di sini akan menghapus ketiganya.
   appleWebApp: { capable: true, title: "Tracker" },
   title: "Daily Tracker",
   description: "Tracker harian: tugas, kebiasaan, tujuan, dan keseimbangan hidup.",

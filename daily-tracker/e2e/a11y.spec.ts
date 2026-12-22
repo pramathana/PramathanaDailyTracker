@@ -46,3 +46,15 @@ test("manifest PWA valid dan SW terdaftar", async ({ page, request }) => {
   expect(hasSw).toBe(true);
   expect((await request.get("/sw.js")).status()).toBe(200);
 });
+
+test("ikon web disebut di halaman dan bisa dimuat: tab browser, iPhone, dan aplikasi terpasang", async ({ page, request }) => {
+  await page.goto("/today");
+  const hrefs = await page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]').evaluateAll((l) => l.map((x) => ({ rel: x.getAttribute("rel"), href: (x as HTMLLinkElement).href })));
+  expect(hrefs.map((h) => h.rel)).toEqual(expect.arrayContaining(["icon", "apple-touch-icon"]));
+  expect(hrefs.some((h) => h.href.includes("icon.svg"))).toBe(true);
+  for (const h of hrefs) {
+    const res = await request.get(h.href);
+    expect(res.status(), h.href).toBe(200);
+    expect(res.headers()["content-type"], h.href).toMatch(/^image\//);
+  }
+});
