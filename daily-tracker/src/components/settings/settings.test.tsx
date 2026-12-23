@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { SettingsForm, type SettingsFormProps } from "./SettingsForm";
+import { SettingsForm, guessRepo, type SettingsFormProps } from "./SettingsForm";
 
 const make = (o: Partial<SettingsFormProps> = {}): SettingsFormProps => ({
   profile: { displayName: "Dewi", tz: "Asia/Jakarta", theme: "auto", perfMode: "auto" },
@@ -42,7 +42,7 @@ describe("SettingsForm GitHub sync", () => {
     const p = make();
     render(<SettingsForm {...p} />);
     await fill("bukan-repo", "ghp_x");
-    await userEvent.click(screen.getByRole("button", { name: "Simpan & sinkron" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sambungkan" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/pemilik\/nama/);
     expect(p.sync.onSave).not.toHaveBeenCalled();
   });
@@ -51,18 +51,28 @@ describe("SettingsForm GitHub sync", () => {
     const p = make();
     render(<SettingsForm {...p} />);
     await fill("dewi/data-tracker", "ghp_x");
-    await userEvent.click(screen.getByRole("button", { name: "Simpan & sinkron" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sambungkan" }));
     expect(p.sync.onSave).toHaveBeenCalledWith({ token: "ghp_x", repo: "dewi/data-tracker", path: "daily-tracker/data.json", branch: "main" });
   });
 
-  it("test connection shows success or the error message", async () => {
-    const onTest = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Token ditolak"));
-    render(<SettingsForm {...make({ sync: { ...make().sync, onTest } })} />);
+  it("satu tombol: dites dulu, dan hanya disimpan bila berhasil", async () => {
+    const onTest = vi.fn().mockRejectedValueOnce(new Error("Token ditolak")).mockResolvedValueOnce(undefined);
+    const p = make({ sync: { ...make().sync, onTest } });
+    render(<SettingsForm {...p} />);
+    expect(screen.queryByRole("button", { name: /Tes koneksi/ })).toBeNull();
     await fill("dewi/data-tracker", "ghp_x");
-    await userEvent.click(screen.getByRole("button", { name: "Tes koneksi" }));
-    expect(await screen.findByText("Terhubung ✓")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Tes koneksi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sambungkan" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Token ditolak");
+    expect(p.sync.onSave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Token GitHub")).toHaveValue("ghp_x"); // tidak perlu menempel ulang
+    await userEvent.click(screen.getByRole("button", { name: "Sambungkan" }));
+    await waitFor(() => expect(p.sync.onSave).toHaveBeenCalledTimes(1));
+  });
+
+  it("nama repo ditebak dari alamat GitHub Pages, selain itu kosong", () => {
+    expect(guessRepo("pramathana.github.io")).toBe("pramathana/tracker-data");
+    expect(guessRepo("localhost")).toBe("");
+    expect(guessRepo("github.io.contoh.com")).toBe("");
   });
 
   it("when connected: shows repo (never the token), sync-now and disconnect", async () => {

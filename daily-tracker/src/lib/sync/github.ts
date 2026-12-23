@@ -2,7 +2,7 @@ import { mergeData } from "@/lib/data/merge";
 import { parseAppData, type AppData } from "@/lib/data/model";
 
 export type SyncConfig = { token: string; repo: string; path: string; branch: string };
-export type SyncErrorCode = "auth" | "notfound" | "network" | "conflict" | "format" | "unknown";
+export type SyncErrorCode = "auth" | "notfound" | "network" | "conflict" | "format" | "public" | "unknown";
 
 export class SyncError extends Error {
   constructor(public code: SyncErrorCode, message: string) {
@@ -128,5 +128,11 @@ export async function syncOnce(cfg: SyncConfig, local: AppData, f: F = fetch): P
 
 export async function testConnection(cfg: SyncConfig, f: F = fetch): Promise<{ ok: true }> {
   await read(cfg, f);
+  const repo = await call(f, ctx(cfg).base, cfg);
+  if (!repo.ok) fail(repo);
+  // jurnal dan catatan pribadi tidak boleh terkirim ke tempat yang bisa dibaca semua orang
+  if (((await repo.json()) as { private?: boolean }).private === false) {
+    throw new SyncError("public", "Repo ini publik, jadi datamu bisa dibaca semua orang. Pakai repo privat.");
+  }
   return { ok: true };
 }

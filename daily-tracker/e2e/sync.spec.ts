@@ -29,7 +29,7 @@ async function connect(page: Page) {
   await page.goto("/settings");
   await page.getByLabel("Repo data").fill("dewi/data-tracker");
   await page.getByLabel("Token GitHub").fill("github_pat_TEST");
-  await page.getByRole("button", { name: "Simpan & sinkron" }).click();
+  await page.getByRole("button", { name: "Sambungkan" }).click();
   await expect(page.locator("main").getByText(/Tersinkron/)).toBeVisible({ timeout: 15000 });
 }
 
@@ -80,7 +80,7 @@ test("token salah menampilkan pesan, data lokal tetap utuh", async ({ page, cont
   await page.goto("/settings");
   await page.getByLabel("Repo data").fill("dewi/data-tracker");
   await page.getByLabel("Token GitHub").fill("salah");
-  await page.getByRole("button", { name: "Simpan & sinkron" }).click();
+  await page.getByRole("button", { name: "Sambungkan" }).click();
   await expect(page.getByText(/Token ditolak GitHub/)).toBeVisible({ timeout: 15000 });
   await page.goto("/today");
   await expect(page.getByRole("checkbox", { name: "Tetap ada" })).toBeVisible();

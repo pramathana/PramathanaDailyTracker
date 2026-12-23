@@ -1,4 +1,4 @@
-import { syncOnce, type SyncConfig } from "./github";
+import { syncOnce, testConnection, type SyncConfig } from "./github";
 import { addTask, emptyData } from "@/lib/data/model";
 
 const cfg: SyncConfig = { token: "tok", repo: "dewi/my-data", path: "daily-tracker/data.json", branch: "main" };
@@ -19,4 +19,15 @@ it("file di atas 1 MB (isi kosong, encoding none) dibaca lewat format raw dan te
   expect(merged.tasks.map((t) => t.title).sort()).toEqual(["Jauh ☕", "Lokal"]);
   expect(put).toContain("Jauh ☕");
   expect(put).not.toContain("\n"); // ringkas, supaya file tumbuh lebih lambat
+});
+
+it("repo publik ditolak sebelum ada data yang dikirim; repo privat diterima", async () => {
+  const calls: string[] = [];
+  const f = (isPrivate: boolean) => (async (url: string, init?: RequestInit) => {
+    calls.push(init?.method ?? "GET");
+    return url.includes("/contents/") ? new Response("{}", { status: 404 }) : new Response(JSON.stringify({ private: isPrivate }), { status: 200 });
+  }) as unknown as typeof fetch;
+  await expect(testConnection(cfg, f(false))).rejects.toThrow(/publik/);
+  await expect(testConnection(cfg, f(true))).resolves.toEqual({ ok: true });
+  expect(calls).not.toContain("PUT");
 });

@@ -24,7 +24,12 @@ export type SettingsFormProps = {
 
 const ZONES = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "Asia/Singapore", "UTC"];
 const DEFAULT_PATH = "daily-tracker/data.json";
-const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
+// nama, masa berlaku, dan izin sudah terisi; pengguna tinggal memilih repo-nya
+const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Daily+Tracker&description=Sinkron+data+Daily+Tracker&expires_in=365&contents=write";
+const NEW_REPO_URL = "https://github.com/new?name=tracker-data&visibility=private";
+
+/** Situs GitHub Pages memuat nama pemiliknya di alamat. */
+export const guessRepo = (host: string) => { const m = /^([a-z0-9-]+)\.github\.io$/i.exec(host); return m ? `${m[1]}/tracker-data` : ""; };
 
 export function SettingsForm({ profile, onSaveProfile, sync, data }: SettingsFormProps) {
   const [p, setP] = useState(profile);
@@ -85,28 +90,29 @@ function statusText(s: SyncStatusVM) {
 }
 
 function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
-  const [repo, setRepo] = useState("");
+  const [repo, setRepo] = useState(() => (typeof location === "undefined" ? "" : guessRepo(location.hostname)));
   const [token, setToken] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const cfg = sync.config;
 
-  function build(): SyncConfig | null {
-    if (!parseRepo(repo)) { setMsg({ ok: false, text: "Isi repo dengan format pemilik/nama, mis. dewi/data-tracker." }); return null; }
-    if (!token.trim()) { setMsg({ ok: false, text: "Token GitHub wajib diisi." }); return null; }
-    return { token: token.trim(), repo: repo.trim(), path: DEFAULT_PATH, branch: "main" };
-  }
-  async function test() {
-    const c = build();
-    if (!c) return;
-    try { await sync.onTest(c); setMsg({ ok: true, text: "Terhubung ✓" }); }
-    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Gagal terhubung." }); }
-  }
-  function save() {
-    const c = build();
-    if (!c) return;
-    setMsg(null);
-    sync.onSave(c);
-    setToken("");
+  /** Satu langkah: dites, disimpan, lalu langsung dikirim. Tidak ada keadaan "terhubung tapi belum menyimpan". */
+  async function connect(e: React.FormEvent) {
+    e.preventDefault();
+    if (!parseRepo(repo)) return setError("Isi repo dengan format pemilik/nama, mis. dewi/tracker-data.");
+    if (!token.trim()) return setError("Token GitHub wajib diisi.");
+    const c: SyncConfig = { token: token.trim(), repo: repo.trim(), path: DEFAULT_PATH, branch: "main" };
+    setError(null);
+    setBusy(true);
+    try {
+      await sync.onTest(c);
+      sync.onSave(c);
+      setToken("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal terhubung.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -123,26 +129,22 @@ function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
-          <p className="text-sm muted">
-            Simpan data ke repo GitHub <strong>privat</strong> milikmu agar HP dan laptop sama. Buat repo kosong, lalu buat{" "}
-            <a className="underline" href={TOKEN_URL} target="_blank" rel="noreferrer">fine-grained token</a> yang hanya boleh
-            akses repo itu dengan izin <em>Contents: Read and write</em>. Token disimpan hanya di perangkat ini. Jangan dipakai di perangkat bersama.
-          </p>
+        <form onSubmit={(e) => void connect(e)} className="space-y-3">
+          <p className="muted text-sm">Simpan data ke repo GitHub <strong>privat</strong> milikmu agar HP dan laptop sama.</p>
+          <ol className="muted list-decimal space-y-1.5 pl-5 text-sm">
+            <li>Belum punya repo? <a className="underline" href={NEW_REPO_URL} target="_blank" rel="noreferrer">Buat repo privat</a> dan nyalakan Add README.</li>
+            <li><a className="underline" href={TOKEN_URL} target="_blank" rel="noreferrer">Buat token</a>. Pilih <em>Only select repositories</em>, lalu repo itu saja. Izinnya sudah terisi.</li>
+            <li>Tempel tokennya di bawah. Token hanya disimpan di perangkat ini, jadi jangan dipakai di perangkat bersama.</li>
+          </ol>
           <label className="block text-sm">Repo data
-            <input className="field" placeholder="dewi/data-tracker" value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" />
+            <input className="field" placeholder="dewi/tracker-data" value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" />
           </label>
           <label className="block text-sm">Token GitHub
             <input className="field" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
           </label>
-          {msg && (msg.ok
-            ? <p role="status" className="text-sm">{msg.text}</p>
-            : <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{msg.text}</p>)}
-          <div className="flex gap-2">
-            <button type="button" className="btn-plain" onClick={() => void test()}>Tes koneksi</button>
-            <button type="button" className="btn-primary" onClick={save}>Simpan &amp; sinkron</button>
-          </div>
-        </div>
+          {error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
+          <button className="btn-primary w-full" disabled={busy}>{busy ? "Menyambungkan…" : "Sambungkan"}</button>
+        </form>
       )}
     </GlassCard>
   );
