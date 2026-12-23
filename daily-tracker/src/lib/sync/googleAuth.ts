@@ -53,6 +53,15 @@ export function readReturn(hash: string, pending: Pending | null, now: number): 
   return { token, expiresAt: now + Number(q.get("expires_in") ?? 3600) * 1000 };
 }
 
+/** Google benar-benar menolak permintaan ini. Balasan nyasar (mis. dari tab lain) tidak berarti login habis. */
+export function refused(hash: string, pending: Pending | null): boolean {
+  const q = new URLSearchParams(hash.replace(/^#/, ""));
+  return !!pending?.state && q.get("state") === pending.state && !!q.get("error");
+}
+
+/** Browser bawaan aplikasi lain (Instagram, Facebook, LINE, ...): Google memblokir login di dalamnya. */
+export const inAppBrowser = (ua: string) => /FBAN|FBAV|FB_IAB|Instagram|Line\/|musical_ly|Bytedance|; wv\)/.test(ua);
+
 // Perpanjangan diam-diam memindahkan halaman sebentar, jadi hanya boleh saat pengguna belum mulai memakai layar.
 let touched = false;
 let resumed = false;

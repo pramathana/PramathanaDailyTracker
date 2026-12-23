@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { canRenewQuietly, loginUrl, readReturn, resetTouch, watchTouch, type Pending } from "./googleAuth";
+import { canRenewQuietly, inAppBrowser, refused, loginUrl, readReturn, resetTouch, watchTouch, type Pending } from "./googleAuth";
 
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "id-1.apps.googleusercontent.com"); localStorage.clear(); document.body.innerHTML = ""; resetTouch(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -35,6 +35,21 @@ describe("readReturn", () => {
     expect(readReturn("#state=s1&error=access_denied", pending, 0)).toEqual({ error: expect.stringMatching(/dibatalkan/) });
   });
 });
+
+it("refused: hanya penolakan Google yang asli, bukan balasan nyasar dari tab lain", () => {
+  expect(refused("#state=s1&error=interaction_required", pending)).toBe(true);
+  expect(refused("#state=lain&error=interaction_required", pending)).toBe(false);
+  expect(refused("#state=s1&access_token=T", { ...pending, state: "" })).toBe(false);
+  expect(refused("", { ...pending, state: "" })).toBe(false);
+});
+
+it.each([
+  ["Mozilla/5.0 (Linux; Android 14; Pixel; wv) AppleWebKit/537.36 Version/4.0 Chrome/120 Mobile Safari/537.36", true],
+  ["Mozilla/5.0 (iPhone) AppleWebKit Mobile/15E148 [FBAN/FBIOS;FBAV/440.0]", true],
+  ["Mozilla/5.0 (iPhone) AppleWebKit Safari Line/13.1.0", true],
+  ["Mozilla/5.0 (Linux; Android 14; Pixel) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36", false],
+  ["Mozilla/5.0 (iPhone) AppleWebKit Version/17.0 Mobile/15E148 Safari/604.1", false],
+])("inAppBrowser %s", (ua, e) => expect(inAppBrowser(ua)).toBe(e));
 
 describe("canRenewQuietly", () => {
   const cfg = { provider: "google" as const, token: "t", expiresAt: 0, email: "a@b.c" };

@@ -8,7 +8,7 @@ import { useStore, type Undo } from "@/lib/data/store";
 
 const SHOW_MS = 8000;
 
-/** Pesan melayang: tawaran mengurungkan penghapusan, login Google yang habis, dan penyimpanan browser yang penuh. */
+/** Pesan melayang: tawaran mengurungkan penghapusan, sinkron yang butuh tindakan, dan penyimpanan browser yang penuh. */
 export function Notices() {
   const { undo, saveFailed, sync } = useStore();
   const [later, setLater] = useState(false);
@@ -21,10 +21,12 @@ export function Notices() {
           <Link href="/settings" className="toast-action">Ekspor data</Link>
         </p>
       )}
-      {sync.status.needsLogin && !later && !inSettings && (
+      {sync.status.blocked && !later && !inSettings && (
         <p className="toast">
-          <span className="flex-1">Masuk lagi ke Google supaya data terkirim.</span>
-          <button className="toast-action !px-2" onClick={sync.signInGoogle}>Masuk</button>
+          <span className="flex-1">{sync.status.needsLogin ? "Masuk lagi ke Google supaya data terkirim." : "Data terakhir belum terkirim."}</span>
+          {sync.status.needsLogin
+            ? <button className="toast-action !px-2" onClick={sync.signInGoogle}>Masuk</button>
+            : <Link href="/settings" className="toast-action !px-2">Periksa</Link>}
           <button className="toast-action !px-2 !font-normal" onClick={() => setLater(true)}>Nanti</button>
         </p>
       )}

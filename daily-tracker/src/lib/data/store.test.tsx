@@ -129,5 +129,13 @@ describe("store sinkron Google", () => {
     expect(result.current.sync.config).toMatchObject({ repo: "a/b" });
     await waitFor(() => expect(result.current.sync.status.state).toBe("error"));
     expect(result.current.sync.status.needsLogin).toBeFalsy();
+    expect(result.current.sync.status.blocked).toBe(true); // token kedaluwarsa tidak pulih sendiri
+  });
+
+  it("gangguan internet tidak dianggap butuh tindakan", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("x"); }));
+    const result = await start(cfg);
+    await waitFor(() => expect(result.current.sync.status.state).toBe("error"));
+    expect(result.current.sync.status.blocked).toBe(false);
   });
 });

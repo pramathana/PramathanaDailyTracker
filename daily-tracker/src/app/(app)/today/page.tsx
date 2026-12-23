@@ -34,7 +34,7 @@ function Planner() {
   const view = useMemo(() => ({
     stones: selectStones(data, date, today), areas: selectAreasDay(data, date, today), strip: selectWeekStrip(data, date, today), upcoming: selectUpcoming(data, date > today ? date : today),
   }), [data, date, today]);
-  const recordedDays = useMemo(() => new Set([...data.logs, ...data.checkins].map((x) => x.date)).size, [data]);
+  const recordedDays = useMemo(() => new Set([...data.logs, ...data.checkins, ...data.tasks.filter((t) => t.done)].map((x) => x.date)).size, [data]);
   const areas = useMemo(() => [...data.areas].sort((a, b) => a.position - b.position), [data.areas]);
   const hour = hourIn(data.profile.tz);
   const log = (id: string, v: number) => actions.logHabit(id, date, Math.max(0, v));
@@ -66,7 +66,7 @@ function Planner() {
         )}
       </div>
       </Slide>
-      {needsBackup({ recordedDays, synced: sync.config !== null, backupAt, now: openedAt }) && <BackupReminder days={recordedDays} onBackup={() => downloadJson(exportJson())} />}
+      {needsBackup({ recordedDays, synced: sync.config !== null, backupAt, now: openedAt }) && <BackupReminder days={recordedDays} onBackup={() => downloadJson(exportJson())} onGoogle={sync.signInGoogle} />}
     </div>
   );
 }

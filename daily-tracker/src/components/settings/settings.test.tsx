@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { SettingsForm, guessRepo, type SettingsFormProps } from "./SettingsForm";
+import { SettingsForm, type SettingsFormProps } from "./SettingsForm";
 
 const make = (o: Partial<SettingsFormProps> = {}): SettingsFormProps => ({
   profile: { displayName: "Dewi", tz: "Asia/Jakarta", theme: "auto", perfMode: "auto" },
@@ -69,10 +69,9 @@ describe("SettingsForm GitHub sync", () => {
     await waitFor(() => expect(p.sync.onSave).toHaveBeenCalledTimes(1));
   });
 
-  it("nama repo ditebak dari alamat GitHub Pages, selain itu kosong", () => {
-    expect(guessRepo("pramathana.github.io")).toBe("pramathana/tracker-data");
-    expect(guessRepo("localhost")).toBe("");
-    expect(guessRepo("github.io.contoh.com")).toBe("");
+  it("kolom repo kosong: situs ini dipakai banyak orang, jadi nama pemilik situs tidak boleh terisi", () => {
+    render(<SettingsForm {...make()} />);
+    expect(screen.getByLabelText("Repo data")).toHaveValue("");
   });
 
   it("when connected: shows repo (never the token), sync-now and disconnect", async () => {
@@ -114,6 +113,15 @@ describe("SettingsForm Google Drive", () => {
     expect(p.sync.onGoogle).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("radio", { name: "GitHub" }));
     expect(screen.getByLabelText("Token GitHub")).toBeInTheDocument();
+  });
+
+  it("di dalam Instagram: dijelaskan cara membukanya di browser, bukan dibiarkan gagal di Google", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone) Mobile/15E148 Instagram 300.0");
+    render(<SettingsForm {...make()} />);
+    expect(screen.queryByRole("button", { name: "Masuk dengan Google" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salin tautan" })).toBeInTheDocument();
+    expect(screen.getByText(/Chrome atau Safari/)).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it("tersambung: akun terlihat, token tidak; login habis menawarkan masuk lagi", async () => {

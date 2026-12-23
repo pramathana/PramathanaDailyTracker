@@ -121,3 +121,27 @@ test("login dibatalkan: dijelaskan, data tetap ada; alamat /google/ palsu ditola
   await page.goto("/today");
   await expect(page.getByRole("checkbox", { name: "Tetap ada" })).toBeVisible();
 });
+
+test("pengguna baru di HP: diingatkan setelah 3 hari, masuk dari kartu itu, dan diberi tahu saat Drive penuh", async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const g = await installGoogle(context);
+  await page.goto("/today");
+  await addTask(page, "Hari ini");
+  // tiga hari dengan tugas selesai
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem("dt-data")!);
+    const t = d.tasks[0];
+    d.tasks = [0, 1, 2].map((n) => ({ ...t, id: `t${n}`, title: `Tugas ${n}`, done: true, date: new Date(Date.parse(t.date) - n * 864e5).toISOString().slice(0, 10) }));
+    localStorage.setItem("dt-data", JSON.stringify(d));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Simpan ke Google Drive" }).click();
+  await expect.poll(() => g.drive.files.length, { timeout: 15000 }).toBe(1);
+  await expect(page).toHaveURL(/\/today\/?$/);
+  await expect(page.getByRole("button", { name: "Simpan ke Google Drive" })).toBeHidden();
+
+  g.drive.deny = (r) => (r.method === "PATCH" ? { status: 403, body: JSON.stringify({ error: { errors: [{ reason: "storageQuotaExceeded" }] } }) } : null);
+  await addTask(page, "Saat penuh");
+  await page.getByRole("link", { name: "Periksa" }).click({ timeout: 15000 });
+  await expect(page.getByRole("alert").filter({ hasText: "penuh" })).toBeVisible({ timeout: 15000 });
+});

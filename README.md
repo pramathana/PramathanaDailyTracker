@@ -28,9 +28,9 @@ Tanpa sinkron, data hanya ada di satu browser. Dengan sinkron, isinya sama di HP
 Yang perlu diketahui:
 - Datamu ada di Google Drive-mu sebagai berkas `Daily Tracker - jangan dihapus.json`. Berkas itu boleh dipindah atau diganti nama. Kalau terhapus, aplikasi membuat yang baru dari data di perangkatmu.
 - Aplikasi hanya bisa membuka berkas buatannya sendiri, bukan isi Drive yang lain. Lihat [kebijakan privasi](https://pramathana.github.io/PramathanaDailyTracker/privacy/).
-- Izin dari Google berlaku sekitar satu jam. Aplikasi memperpanjangnya sendiri saat dibuka, jadi layar bisa berpindah sekejap. Kalau muncul **Masuk lagi ke Google**, tekan **Masuk**. Catatanmu tetap aman di perangkat selama menunggu.
+- Izin dari Google berlaku sekitar satu jam. Aplikasi memperpanjangnya sendiri saat dibuka, jadi layar bisa berpindah sekejap. Kalau muncul **Masuk lagi ke Google**, tekan **Masuk**. Kalau muncul **Data terakhir belum terkirim**, tekan **Periksa** untuk melihat sebabnya. Catatanmu tetap aman di perangkat selama menunggu.
 - Satu browser untuk satu orang. Kalau berganti akun, catatan yang ada di browser itu ikut masuk ke akun yang baru.
-- Login gagal saat tautan dibuka dari dalam Instagram atau Facebook? Pilih *Buka di browser*, karena Google memblokir login di dalam aplikasi lain.
+- Membuka tautan dari dalam Instagram atau Facebook? Pilih *Buka di browser* dulu, karena Google memblokir login di dalam aplikasi lain.
 
 Pilih salah satu saja: Google Drive atau GitHub. Untuk berpindah, klik **Putuskan**, lalu sambungkan ke tempat yang baru. Data di perangkat tidak hilang dan ikut terkirim ke sana.
 
@@ -51,7 +51,7 @@ Token adalah kunci yang mengizinkan aplikasi menulis ke repo tadi. Buka [halaman
 
 ### 3. Sambungkan
 1. Buka aplikasinya, lalu masuk ke **Pengaturan → Simpan dan sinkronkan data**, dan pilih **GitHub**.
-2. Isi **Repo data** dengan `username-kamu/tracker-data`. Kolom ini terisi otomatis dengan nama pemilik situs, jadi **ganti dengan username GitHub-mu**.
+2. Isi **Repo data** dengan `username-kamu/tracker-data`.
 3. Tempel token, lalu klik **Sambungkan**.
 
 Berhasil bila muncul **Tersinkron** beserta jamnya, dan di repo-mu ada file `daily-tracker/data.json`.
@@ -67,7 +67,7 @@ Buka alamat yang sama di HP, ulangi langkah 3, lalu pilih *Tambahkan ke layar ut
 ### Kalau gagal
 | Pesan | Penyebab dan solusi |
 |---|---|
-| Repo tidak ditemukan atau token tidak punya akses | Nama repo salah ketik, masih memakai nama pemilik situs, atau token dibuat untuk repo lain. |
+| Repo tidak ditemukan atau token tidak punya akses | Nama repo salah ketik, atau token dibuat untuk repo lain. |
 | Token ditolak GitHub atau izinnya kurang | Token kedaluwarsa, tersalin sebagian, atau **Contents** belum *Read and write*. Buat token baru, klik **Putuskan**, lalu sambungkan lagi. Data di perangkat tidak hilang. |
 | Repo ini publik | Ubah repo menjadi privat di **Settings → General → Danger Zone**, atau buat repo privat baru. |
 | Tidak bisa terhubung ke GitHub | Periksa internet, lalu klik **Sinkron sekarang**. |

@@ -12,7 +12,9 @@ export const DATA_KEY = "dt-data";
 const BACKUP_KEY = "dt-last-export";
 export const DEFAULT_PATH = "daily-tracker/data.json";
 
-export type SyncStatus = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string; /** Login Google habis masa berlakunya. */ needsLogin?: boolean };
+export type SyncStatus = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string; /** Login Google habis masa berlakunya. */ needsLogin?: boolean; /** Tidak akan pulih sendiri: pengguna harus melakukan sesuatu. */ blocked?: boolean };
+
+const BLOCKING = new Set(["auth", "notfound", "format", "public", "full"]);
 
 function deviceTz() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta"; } catch { return "Asia/Jakarta"; }
@@ -197,7 +199,7 @@ function LiveStore({ children }: { children: ReactNode }) {
     } catch (e) {
       const needsLogin = isGoogle(cfg) && e instanceof SyncError && e.code === "auth";
       if (needsLogin && isGoogle(loadTarget())) saveTarget({ ...cfg, expiresAt: 0 }); // token ditolak: jangan dipakai lagi
-      setStatus({ state: "error", at: Date.now(), message: e instanceof SyncError ? e.message : "Sinkron gagal.", needsLogin });
+      setStatus({ state: "error", at: Date.now(), message: e instanceof SyncError ? e.message : "Sinkron gagal.", needsLogin, blocked: e instanceof SyncError && BLOCKING.has(e.code) });
     } finally {
       busy.current = leaving; // sedang menuju Google: jangan mulai sinkron lain
     }

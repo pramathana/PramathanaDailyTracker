@@ -4,7 +4,7 @@ import { GlassCard } from "@/components/glass/GlassCard";
 import { BASE_PATH } from "@/lib/basePath";
 import { isGoogle, loadTarget, saveTarget } from "@/lib/sync/config";
 import { fetchEmail } from "@/lib/sync/google";
-import { goToGoogle, readReturn, takePending } from "@/lib/sync/googleAuth";
+import { goToGoogle, readReturn, refused, takePending } from "@/lib/sync/googleAuth";
 import { SyncError } from "@/lib/sync/remote";
 
 const HOME = `${BASE_PATH}/settings/`;
@@ -13,13 +13,15 @@ const HOME = `${BASE_PATH}/settings/`;
 async function finish(): Promise<string | null> {
   const pending = takePending();
   const got = readReturn(location.hash, pending, Date.now());
+  const no = refused(location.hash, pending);
   history.replaceState(null, "", location.pathname); // token tidak boleh tertinggal di alamat dan riwayat
   const cur = loadTarget();
   const prev = isGoogle(cur) ? cur : null;
   const back = () => { location.replace(pending?.returnTo ?? HOME); return null; };
   if (pending?.quiet) {
     // sambungan bisa saja diputus dari tab lain sementara ini berjalan
-    if (prev) saveTarget("error" in got ? { ...prev, needsLogin: true } : { ...prev, ...got });
+    if (prev && no) saveTarget({ ...prev, needsLogin: true });
+    else if (prev && !("error" in got)) saveTarget({ ...prev, ...got });
     return back();
   }
   if ("error" in got) return got.error;

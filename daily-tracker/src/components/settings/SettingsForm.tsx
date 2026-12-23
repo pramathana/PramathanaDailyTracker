@@ -7,7 +7,7 @@ import { Choice } from "@/components/ui/Choice";
 import { BASE_PATH } from "@/lib/basePath";
 import { parseRepo, type SyncConfig } from "@/lib/sync/github";
 import { isGoogle, type SyncTarget } from "@/lib/sync/config";
-import { googleClientId } from "@/lib/sync/googleAuth";
+import { googleClientId, inAppBrowser } from "@/lib/sync/googleAuth";
 import type { Theme, Perf } from "@/lib/data/model";
 
 export type ProfileVM = { displayName: string; tz: string; theme: Theme; perfMode: Perf };
@@ -32,9 +32,6 @@ const DEFAULT_PATH = "daily-tracker/data.json";
 // nama, masa berlaku, dan izin sudah terisi; pengguna tinggal memilih repo-nya
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Daily+Tracker&description=Sinkron+data+Daily+Tracker&expires_in=365&contents=write";
 const NEW_REPO_URL = "https://github.com/new?name=tracker-data&visibility=private";
-
-/** Situs GitHub Pages memuat nama pemiliknya di alamat. */
-export const guessRepo = (host: string) => { const m = /^([a-z0-9-]+)\.github\.io$/i.exec(host); return m ? `${m[1]}/tracker-data` : ""; };
 
 export function SettingsForm({ profile, onSaveProfile, sync, data }: SettingsFormProps) {
   const [p, setP] = useState(profile);
@@ -131,6 +128,22 @@ function Connected({ cfg, sync }: { cfg: SyncTarget; sync: SettingsFormProps["sy
   );
 }
 
+function OpenElsewhere() {
+  const [copied, setCopied] = useState(false);
+  const url = `${location.origin}${BASE_PATH}/`;
+  const copy = () => navigator.clipboard?.writeText(url).then(() => setCopied(true), () => {}); // bila ditolak, alamatnya tetap bisa disalin manual
+  return (
+    <div className="space-y-2">
+      <p className="text-sm">Google tidak mengizinkan login dari dalam aplikasi lain. Buka alamat ini di Chrome atau Safari:</p>
+      <p className="select-all text-sm font-medium wrap-anywhere">{url}</p>
+      <div className="flex items-center gap-3">
+        <button type="button" className="btn-primary" onClick={() => void copy()}>Salin tautan</button>
+        {copied && <span role="status" className="text-sm">Tersalin</span>}
+      </div>
+    </div>
+  );
+}
+
 function GooglePanel({ onGoogle }: { onGoogle: () => void }) {
   return (
     <div className="space-y-3">
@@ -140,14 +153,14 @@ function GooglePanel({ onGoogle }: { onGoogle: () => void }) {
         <li>Di perangkat lain, masuk dengan akun Google yang sama.</li>
         <li>Satu browser untuk satu orang, karena catatan di browser ini ikut masuk ke akun yang kamu pilih.</li>
       </ul>
-      <button type="button" className="btn-primary w-full" onClick={onGoogle}>Masuk dengan Google</button>
+      {inAppBrowser(navigator.userAgent) ? <OpenElsewhere /> : <button type="button" className="btn-primary w-full" onClick={onGoogle}>Masuk dengan Google</button>}
       <p className="text-sm"><a className="underline" href={`${BASE_PATH}/privacy/`}>Kebijakan privasi</a></p>
     </div>
   );
 }
 
 function GitHubForm({ sync }: { sync: SettingsFormProps["sync"] }) {
-  const [repo, setRepo] = useState(() => (typeof location === "undefined" ? "" : guessRepo(location.hostname)));
+  const [repo, setRepo] = useState("");
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
