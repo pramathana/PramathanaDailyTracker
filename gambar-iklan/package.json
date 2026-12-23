@@ -1,0 +1,14 @@
+{
+  "name": "gambar-iklan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gambar iklan 3D Daily Tracker",
+  "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "0.188.0",
+    "three-gpu-pathtracer": "0.0.31",
+    "three-mesh-bvh": "0.10.1"
+  }
+}

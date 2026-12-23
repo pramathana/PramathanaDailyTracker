@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8">
+<style>
+@font-face { font-family: Outfit; src: url(node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
+* { margin: 0; box-sizing: border-box; }
+body { width: 1080px; height: 1920px; position: relative; overflow: hidden; font-family: Outfit; color: #0b1b26; }
+#dasar { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+h1 { position: absolute; left: 92px; top: 216px; font-size: 101px; font-weight: 700; line-height: 1.02; letter-spacing: -.035em; white-space: nowrap; }
+.bawah { position: absolute; left: 0; right: 0; top: 1212px; text-align: center; }
+.bawah::before { content: ""; position: absolute; left: 130px; right: 130px; top: -30px; height: 260px; background: radial-gradient(closest-side, rgb(214 230 237 / .62), rgb(214 230 237 / 0)); }
+.bawah p { position: relative; }
+.nama { font-size: 118px; font-weight: 700; line-height: 1; letter-spacing: -.04em; }
+.ket { font-size: 50px; font-weight: 600; line-height: 1.1; margin-top: 12px; color: #0b1b26; }
+.alamat { display: inline-block; margin-top: 22px; padding: 14px 44px 18px; border-radius: 38px; background: #0b1b26; color: #fff; font-size: 45px; font-weight: 600; line-height: 1.12; letter-spacing: -.01em; }
+
+/* 4:5 untuk feed Instagram: nama dan keterangan sebaris, alamat satu baris di bawahnya, supaya adegannya tetap besar. */
+.f4x5, .f4x5 #dasar { height: 1350px; }
+.f4x5 h1 { left: 84px; top: 58px; font-size: 107px; }
+.f4x5 .bawah { left: 80px; right: 80px; top: 1098px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+.f4x5 .bawah::before { left: -40px; right: -40px; top: -50px; height: 220px; }
+.f4x5 .nama { font-size: 86px; }
+.f4x5 .ket { font-size: 45px; margin: 0; }
+.f4x5 .alamat { width: 100%; margin-top: 22px; padding: 16px 0 20px; border-radius: 34px; font-size: 38px; }
+.f4x5 .alamat br { display: none; }
+</style>
+<img id="dasar" alt="">
+<h1>Sedikit demi sedikit,<br>jadi bukit.</h1>
+<div class="bawah">
+  <p class="nama">Daily Tracker</p>
+  <p class="ket">Gratis. Tanpa iklan.</p>
+  <p class="alamat">pramathana.github.io/<br>PramathanaDailyTracker</p>
+</div>
+<script>const q = new URLSearchParams(location.search);
+document.body.className = "f" + q.get("f");
+document.getElementById("dasar").src = q.get("d");</script>
+</html>
