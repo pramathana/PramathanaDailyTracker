@@ -8,7 +8,7 @@ const make = (o: Partial<SettingsFormProps> = {}): SettingsFormProps => ({
   onSaveProfile: vi.fn(),
   sync: {
     config: null, status: { state: "off" },
-    onSave: vi.fn(), onTest: vi.fn(async () => {}), onSyncNow: vi.fn(async () => {}),
+    onSave: vi.fn(), onTest: vi.fn(async () => {}), onSyncNow: vi.fn(async () => {}), onGoogle: vi.fn(),
   },
   data: { exportJson: vi.fn(() => "{}"), importJson: vi.fn(), resetAll: vi.fn() },
   ...o,
@@ -91,6 +91,41 @@ describe("SettingsForm GitHub sync", () => {
     const cfg = { token: "t", repo: "a/b", path: "p", branch: "main" };
     render(<SettingsForm {...make({ sync: { ...make().sync, config: cfg, status: { state: "error", message: "Konflik versi" } } })} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Konflik versi");
+  });
+});
+
+describe("SettingsForm Google Drive", () => {
+  beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "id"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+  const google = { provider: "google" as const, token: "ya29.SECRET", expiresAt: 0, email: "dewi@gmail.com" };
+
+  it("tanpa Client ID pilihan Google tidak ditampilkan", () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "");
+    render(<SettingsForm {...make()} />);
+    expect(screen.queryByRole("radio", { name: "Google Drive" })).toBeNull();
+    expect(screen.getByLabelText("Token GitHub")).toBeInTheDocument();
+  });
+
+  it("Google tampil lebih dulu dan cukup satu tombol; GitHub tetap bisa dipilih", async () => {
+    const p = make();
+    render(<SettingsForm {...p} />);
+    expect(screen.queryByLabelText("Token GitHub")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Masuk dengan Google" }));
+    expect(p.sync.onGoogle).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("radio", { name: "GitHub" }));
+    expect(screen.getByLabelText("Token GitHub")).toBeInTheDocument();
+  });
+
+  it("tersambung: akun terlihat, token tidak; login habis menawarkan masuk lagi", async () => {
+    const p = make({ sync: { ...make().sync, config: google, status: { state: "error", message: "Login Google perlu diperbarui.", needsLogin: true } } });
+    const { container } = render(<SettingsForm {...p} />);
+    expect(screen.getByText("dewi@gmail.com")).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain("SECRET");
+    expect(screen.queryByRole("button", { name: "Sinkron sekarang" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Masuk lagi dengan Google" }));
+    expect(p.sync.onGoogle).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Putuskan" }));
+    expect(p.sync.onSave).toHaveBeenCalledWith(null);
   });
 });
 

@@ -27,6 +27,7 @@ function installFakeGitHub(ctxs: BrowserContext[]) {
 
 async function connect(page: Page) {
   await page.goto("/settings");
+  await page.getByRole("radio", { name: "GitHub" }).check({ force: true });
   await page.getByLabel("Repo data").fill("dewi/data-tracker");
   await page.getByLabel("Token GitHub").fill("github_pat_TEST");
   await page.getByRole("button", { name: "Sambungkan" }).click();
@@ -78,6 +79,7 @@ test("token salah menampilkan pesan, data lokal tetap utuh", async ({ page, cont
   await page.getByLabel("Tugas baru").fill("Tetap ada");
   await page.getByRole("button", { name: "Tambah tugas" }).click();
   await page.goto("/settings");
+  await page.getByRole("radio", { name: "GitHub" }).check({ force: true });
   await page.getByLabel("Repo data").fill("dewi/data-tracker");
   await page.getByLabel("Token GitHub").fill("salah");
   await page.getByRole("button", { name: "Sambungkan" }).click();

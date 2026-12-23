@@ -1,15 +1,8 @@
-import { mergeData } from "@/lib/data/merge";
-import { parseAppData, type AppData } from "@/lib/data/model";
+import type { AppData } from "@/lib/data/model";
+import { mergeWith, parseRemote, request, SyncError, type Snapshot } from "./remote";
 
+export { SyncError };
 export type SyncConfig = { token: string; repo: string; path: string; branch: string };
-export type SyncErrorCode = "auth" | "notfound" | "network" | "conflict" | "format" | "public" | "unknown";
-
-export class SyncError extends Error {
-  constructor(public code: SyncErrorCode, message: string) {
-    super(message);
-    this.name = "SyncError";
-  }
-}
 
 export function parseRepo(input: string): { owner: string; repo: string } | null {
   let s = input.trim().replace(/\.git$/, "").replace(/\/+$/, "");
@@ -41,22 +34,10 @@ function ctx(cfg: SyncConfig) {
   return { base: `${API}/repos/${r.owner}/${r.repo}`, file: `${API}/repos/${r.owner}/${r.repo}/contents/${path}` };
 }
 
-async function call(f: F, url: string, cfg: SyncConfig, init: RequestInit = {}): Promise<Response> {
-  try {
-    return await f(url, {
-      ...init,
-      cache: "no-store",
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        Authorization: `Bearer ${cfg.token}`,
-        ...(init.headers as Record<string, string> | undefined),
-      },
-    });
-  } catch {
-    throw new SyncError("network", "Tidak bisa terhubung ke GitHub. Periksa koneksi internet.");
-  }
-}
+const call = (f: F, url: string, cfg: SyncConfig, init: RequestInit = {}) => request(f, "GitHub", url, cfg.token, {
+  ...init,
+  headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(init.headers as Record<string, string> | undefined) },
+});
 
 function fail(res: Response): never {
   if (res.status === 401 || res.status === 403) throw new SyncError("auth", "Token ditolak GitHub atau izinnya kurang (butuh Contents: read & write).");
@@ -65,34 +46,23 @@ function fail(res: Response): never {
   throw new SyncError("unknown", `GitHub membalas ${res.status}.`);
 }
 
-function parseData(text: string): AppData {
-  try {
-    return parseAppData(text);
-  } catch (e) {
-    const notJson = e instanceof Error && e.message.startsWith("Bukan");
-    throw new SyncError("format", notJson
-      ? "File data di GitHub rusak (bukan JSON). Perbaiki manual; aplikasi tidak menimpanya."
-      : "Format file data di GitHub tidak dikenali.");
-  }
-}
-
-async function read(cfg: SyncConfig, f: F): Promise<{ data: AppData | null; sha: string | null }> {
+async function read(cfg: SyncConfig, f: F): Promise<Snapshot<string | null>> {
   const c = ctx(cfg);
   const url = `${c.file}${cfg.branch ? `?ref=${encodeURIComponent(cfg.branch)}` : ""}`;
   const res = await call(f, url, cfg, { headers: { Accept: "application/vnd.github.object+json" } });
   if (res.status === 404) {
     const repo = await call(f, c.base, cfg);
     if (!repo.ok) fail(repo); // repo missing / no access
-    return { data: null, sha: null }; // repo fine, file not created yet
+    return { data: null, rev: null }; // repo fine, file not created yet
   }
   if (!res.ok) fail(res);
   const body = (await res.json()) as { content: string; sha: string; encoding?: string };
   if (body.encoding === "none") { // di atas 1 MB GitHub mengosongkan isi; ambil lewat format raw (sampai 100 MB)
     const raw = await call(f, url, cfg, { headers: { Accept: "application/vnd.github.raw+json" } });
     if (!raw.ok) fail(raw);
-    return { data: parseData(await raw.text()), sha: body.sha };
+    return { data: parseRemote(await raw.text(), "GitHub"), rev: body.sha };
   }
-  return { data: parseData(b64ToUtf8(body.content)), sha: body.sha };
+  return { data: parseRemote(b64ToUtf8(body.content), "GitHub"), rev: body.sha };
 }
 
 async function write(cfg: SyncConfig, f: F, data: AppData, sha: string | null) {
@@ -109,21 +79,8 @@ async function write(cfg: SyncConfig, f: F, data: AppData, sha: string | null) {
   if (!res.ok) fail(res);
 }
 
-/** Read remote → merge with local → write if changed. Retries on version conflicts. Returns the merged data. */
-export async function syncOnce(cfg: SyncConfig, local: AppData, f: F = fetch): Promise<AppData> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const { data: remote, sha } = await read(cfg, f);
-    const merged = remote ? mergeData(local, remote) : local;
-    if (remote && JSON.stringify(mergeData(remote, remote)) === JSON.stringify(merged)) return merged;
-    try {
-      await write(cfg, f, merged, sha);
-      return merged;
-    } catch (e) {
-      if (e instanceof SyncError && e.code === "conflict" && attempt < 3) continue;
-      throw e;
-    }
-  }
-  throw new SyncError("conflict", "Konflik versi berulang di GitHub. Coba lagi.");
+export function syncOnce(cfg: SyncConfig, local: AppData, f: F = fetch): Promise<AppData> {
+  return mergeWith("GitHub", local, () => read(cfg, f), (data, sha) => write(cfg, f, data, sha));
 }
 
 export async function testConnection(cfg: SyncConfig, f: F = fetch): Promise<{ ok: true }> {

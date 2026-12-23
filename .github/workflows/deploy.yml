@@ -39,6 +39,9 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          # Client ID bukan rahasia, tetapi hanya berlaku untuk alamat situs ini. Hasil fork mengisi miliknya di
+          # Settings → Secrets and variables → Actions → Variables; bila kosong, pilihan Google Drive tidak ditampilkan.
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || (github.repository == 'pramathana/PramathanaDailyTracker' && '506368711427-4gqcnl12jfpjq1v2cvitrkt3mvdm0atb.apps.googleusercontent.com') || '' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: daily-tracker/out

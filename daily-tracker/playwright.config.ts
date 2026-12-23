@@ -13,6 +13,6 @@ export default defineConfig({
     url: `${URL}/today`,
     reuseExistingServer: true,
     timeout: 120_000,
-    env: { NEXT_TELEMETRY_DISABLED: "1" },
+    env: { NEXT_TELEMETRY_DISABLED: "1", NEXT_PUBLIC_GOOGLE_CLIENT_ID: "uji.apps.googleusercontent.com" },
   },
 });

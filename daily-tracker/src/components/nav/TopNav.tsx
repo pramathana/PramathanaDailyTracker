@@ -18,7 +18,7 @@ export function TopNav() {
   const nav = useGlide<HTMLElement>(path);
   const { ready, data, actions, sync } = useStore();
   const dark = ready && resolveTheme(data.profile.theme) === "dark";
-  const state = SYNC[sync.status.state];
+  const state = sync.status.needsLogin ? "Perlu masuk lagi" : SYNC[sync.status.state];
   const inSettings = isCurrent(path, SETTINGS.href);
   return (
     <header className="mb-5 flex items-center gap-3">

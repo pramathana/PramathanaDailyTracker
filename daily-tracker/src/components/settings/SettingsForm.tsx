@@ -3,21 +3,26 @@ import { useState } from "react";
 import { GlassCard } from "@/components/glass/GlassCard";
 import { setTheme, setPerf } from "@/lib/theme";
 import { downloadJson } from "@/lib/download";
+import { Choice } from "@/components/ui/Choice";
+import { BASE_PATH } from "@/lib/basePath";
 import { parseRepo, type SyncConfig } from "@/lib/sync/github";
+import { isGoogle, type SyncTarget } from "@/lib/sync/config";
+import { googleClientId } from "@/lib/sync/googleAuth";
 import type { Theme, Perf } from "@/lib/data/model";
 
 export type ProfileVM = { displayName: string; tz: string; theme: Theme; perfMode: Perf };
-export type SyncStatusVM = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string };
+export type SyncStatusVM = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string; needsLogin?: boolean };
 
 export type SettingsFormProps = {
   profile: ProfileVM;
   onSaveProfile: (p: ProfileVM) => void;
   sync: {
-    config: SyncConfig | null;
+    config: SyncTarget | null;
     status: SyncStatusVM;
     onSave: (c: SyncConfig | null) => void;
     onTest: (c: SyncConfig) => Promise<void>;
     onSyncNow: () => Promise<void>;
+    onGoogle: () => void;
   };
   data: { exportJson: () => string; importJson: (text: string) => void; resetAll: () => void; backupAt?: number | null };
 };
@@ -90,11 +95,62 @@ function statusText(s: SyncStatusVM) {
 }
 
 function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
+  const google = googleClientId() !== ""; // tanpa Client ID (mis. hasil fork) hanya GitHub yang ditawarkan
+  const [place, setPlace] = useState<"google" | "github">(google ? "google" : "github");
+  if (sync.config) return <Connected cfg={sync.config} sync={sync} />;
+  return (
+    <GlassCard className="space-y-3 p-5">
+      <h2 className="card-title">Simpan dan sinkronkan data</h2>
+      <p className="muted text-sm">Supaya data tidak hilang dan isinya sama di HP dan laptop.{google && " Pilih tempat menyimpannya:"}</p>
+      {google && <Choice kind="boxes" label="Tempat menyimpan" value={place} onChange={setPlace}
+        options={[{ v: "google", label: "Google Drive" }, { v: "github", label: "GitHub" }]} />}
+      {place === "google" ? <GooglePanel onGoogle={sync.onGoogle} /> : <GitHubForm sync={sync} />}
+    </GlassCard>
+  );
+}
+
+function Connected({ cfg, sync }: { cfg: SyncTarget; sync: SettingsFormProps["sync"] }) {
+  const { status } = sync;
+  return (
+    <GlassCard className="space-y-3 p-5">
+      <h2 className="card-title">Simpan dan sinkronkan data</h2>
+      <p className="text-sm wrap-anywhere">
+        {isGoogle(cfg)
+          ? <>Tersimpan di Google Drive{cfg.email && <> milik <strong>{cfg.email}</strong></>}</>
+          : <>Terhubung ke GitHub, repo <strong>{cfg.repo}</strong> <span className="muted">({cfg.path})</span></>}
+      </p>
+      <p className="muted text-sm" role="status">{statusText(status)}</p>
+      {status.state === "error" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{status.message}</p>}
+      <div className="flex gap-2">
+        {status.needsLogin
+          ? <button className="btn-primary" onClick={sync.onGoogle}>Masuk lagi dengan Google</button>
+          : <button className="btn-primary" onClick={() => void sync.onSyncNow()}>Sinkron sekarang</button>}
+        <button className="btn-plain" onClick={() => sync.onSave(null)}>Putuskan</button>
+      </div>
+    </GlassCard>
+  );
+}
+
+function GooglePanel({ onGoogle }: { onGoogle: () => void }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm">Cukup masuk dengan akun Google. Datamu disimpan sebagai satu berkas di Google Drive milikmu sendiri.</p>
+      <ul className="muted list-disc space-y-1.5 pl-5 text-sm">
+        <li>Aplikasi hanya bisa membuka berkas buatannya, bukan foto, dokumen, atau email.</li>
+        <li>Di perangkat lain, masuk dengan akun Google yang sama.</li>
+        <li>Satu browser untuk satu orang, karena catatan di browser ini ikut masuk ke akun yang kamu pilih.</li>
+      </ul>
+      <button type="button" className="btn-primary w-full" onClick={onGoogle}>Masuk dengan Google</button>
+      <p className="text-sm"><a className="underline" href={`${BASE_PATH}/privacy/`}>Kebijakan privasi</a></p>
+    </div>
+  );
+}
+
+function GitHubForm({ sync }: { sync: SettingsFormProps["sync"] }) {
   const [repo, setRepo] = useState(() => (typeof location === "undefined" ? "" : guessRepo(location.hostname)));
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const cfg = sync.config;
 
   /** Satu langkah: dites, disimpan, lalu langsung dikirim. Tidak ada keadaan "terhubung tapi belum menyimpan". */
   async function connect(e: React.FormEvent) {
@@ -116,37 +172,22 @@ function SyncPanel({ sync }: { sync: SettingsFormProps["sync"] }) {
   }
 
   return (
-    <GlassCard className="space-y-3 p-5">
-      <h2 className="card-title">Sinkron GitHub</h2>
-      {cfg ? (
-        <div className="space-y-2">
-          <p className="text-sm">Terhubung ke <strong>{cfg.repo}</strong> <span className="muted">({cfg.path})</span></p>
-          <p className="muted text-sm" role="status">{statusText(sync.status)}</p>
-          {sync.status.state === "error" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{sync.status.message}</p>}
-          <div className="flex gap-2">
-            <button className="btn-primary" onClick={() => void sync.onSyncNow()}>Sinkron sekarang</button>
-            <button className="btn-plain" onClick={() => sync.onSave(null)}>Putuskan</button>
-          </div>
-        </div>
-      ) : (
-        <form onSubmit={(e) => void connect(e)} className="space-y-3">
-          <p className="muted text-sm">Simpan data ke repo GitHub <strong>privat</strong> milikmu agar HP dan laptop sama.</p>
-          <ol className="muted list-decimal space-y-1.5 pl-5 text-sm">
-            <li>Belum punya repo? <a className="underline" href={NEW_REPO_URL} target="_blank" rel="noreferrer">Buat repo privat</a> dan nyalakan Add README.</li>
-            <li><a className="underline" href={TOKEN_URL} target="_blank" rel="noreferrer">Buat token</a>. Pilih <em>Only select repositories</em>, lalu repo itu saja. Izinnya sudah terisi.</li>
-            <li>Tempel tokennya di bawah. Token hanya disimpan di perangkat ini, jadi jangan dipakai di perangkat bersama.</li>
-          </ol>
-          <label className="block text-sm">Repo data
-            <input className="field" placeholder="dewi/tracker-data" value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" />
-          </label>
-          <label className="block text-sm">Token GitHub
-            <input className="field" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
-          </label>
-          {error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
-          <button className="btn-primary w-full" disabled={busy}>{busy ? "Menyambungkan…" : "Sambungkan"}</button>
-        </form>
-      )}
-    </GlassCard>
+    <form onSubmit={(e) => void connect(e)} className="space-y-3">
+      <p className="muted text-sm">Simpan data ke repo GitHub <strong>privat</strong> milikmu agar HP dan laptop sama.</p>
+      <ol className="muted list-decimal space-y-1.5 pl-5 text-sm">
+        <li>Belum punya repo? <a className="underline" href={NEW_REPO_URL} target="_blank" rel="noreferrer">Buat repo privat</a> dan nyalakan Add README.</li>
+        <li><a className="underline" href={TOKEN_URL} target="_blank" rel="noreferrer">Buat token</a>. Pilih <em>Only select repositories</em>, lalu repo itu saja. Izinnya sudah terisi.</li>
+        <li>Tempel tokennya di bawah. Token hanya disimpan di perangkat ini, jadi jangan dipakai di perangkat bersama.</li>
+      </ol>
+      <label className="block text-sm">Repo data
+        <input className="field" placeholder="dewi/tracker-data" value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" />
+      </label>
+      <label className="block text-sm">Token GitHub
+        <input className="field" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+      </label>
+      {error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
+      <button className="btn-primary w-full" disabled={busy}>{busy ? "Menyambungkan…" : "Sambungkan"}</button>
+    </form>
   );
 }
 
@@ -197,7 +238,7 @@ function DataPanel({ data }: { data: SettingsFormProps["data"] }) {
 
       <GlassCard className="space-y-3 p-5">
         <h2 className="card-title" style={{ color: "var(--danger)" }}>Zona berbahaya</h2>
-        <p className="text-sm muted">Menghapus semua data di perangkat ini. Jika sinkron GitHub aktif, penghapusan ikut tersinkron.</p>
+        <p className="text-sm muted">Menghapus semua data di perangkat ini. Jika sinkron aktif, penghapusan ikut tersinkron.</p>
         <label className="block text-sm">Ketik HAPUS untuk mengonfirmasi
           <input className="field" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>

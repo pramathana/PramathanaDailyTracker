@@ -30,6 +30,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return; // jangan sentuh api.github.com
+  if (url.pathname.startsWith(`${BASE}/google`)) return; // alamat kembali dari login membawa token: jangan pernah disimpan
   const isAsset = url.pathname.startsWith(`${BASE}/_next/static/`) || url.pathname.startsWith(`${BASE}/icons/`);
   if (isAsset) {
     e.respondWith(

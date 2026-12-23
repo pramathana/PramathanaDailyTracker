@@ -2,16 +2,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { localDateKey } from "@/domain/dates";
 import { setTheme, setPerf } from "@/lib/theme";
-import { syncOnce, testConnection, SyncError, type SyncConfig } from "@/lib/sync/github";
+import { testConnection, SyncError, type SyncConfig } from "@/lib/sync/github";
+import { isGoogle, loadTarget, saveTarget, syncWith, type SyncTarget } from "@/lib/sync/config";
+import { goToGoogle, renewQuietly, watchTouch } from "@/lib/sync/googleAuth";
 import { mergeData } from "./merge";
 import * as M from "./model";
 
 export const DATA_KEY = "dt-data";
-const SYNC_KEY = "dt-sync";
 const BACKUP_KEY = "dt-last-export";
 export const DEFAULT_PATH = "daily-tracker/data.json";
 
-export type SyncStatus = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string };
+export type SyncStatus = { state: "off" | "idle" | "syncing" | "ok" | "error"; at?: number; message?: string; /** Login Google habis masa berlakunya. */ needsLogin?: boolean };
 
 function deviceTz() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta"; } catch { return "Asia/Jakarta"; }
@@ -26,12 +27,6 @@ function load(): M.AppData {
     localStorage.setItem(DATA_KEY + ".corrupt", raw); // simpan cadangan, jangan hilangkan data pengguna
     return M.emptyData(deviceTz());
   }
-}
-function loadCfg(): SyncConfig | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(SYNC_KEY) ?? "null") as SyncConfig | null;
-    return v && v.token && v.repo ? v : null;
-  } catch { return null; }
 }
 
 type Actions = {
@@ -74,11 +69,13 @@ type Store = {
   /** Kapan terakhir mengekspor cadangan di perangkat ini. */
   backupAt: number | null;
   sync: {
-    config: SyncConfig | null;
+    config: SyncTarget | null;
     status: SyncStatus;
-    setConfig: (c: SyncConfig | null) => void;
+    setConfig: (c: SyncTarget | null) => void;
     syncNow: () => Promise<void>;
     test: (c: SyncConfig) => Promise<void>;
+    /** Pindah ke halaman login Google, lalu kembali ke halaman ini. */
+    signInGoogle: () => void;
   };
 };
 
@@ -93,7 +90,7 @@ const IDLE: Store = {
   ready: false, data: M.emptyData("Asia/Jakarta", { now: 0, uid: () => "" }), today: "1970-01-01",
   actions: {} as Actions, exportJson: () => "", importJson: () => {}, resetAll: () => {},
   undo: null, saveFailed: false, backupAt: null,
-  sync: { config: null, status: { state: "off" }, setConfig: () => {}, syncNow: async () => {}, test: async () => {} },
+  sync: { config: null, status: { state: "off" }, setConfig: () => {}, syncNow: async () => {}, test: async () => {}, signInGoogle: () => {} },
 };
 const never = () => () => {};
 
@@ -105,8 +102,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 function LiveStore({ children }: { children: ReactNode }) {
   const [data, setData] = useState<M.AppData>(load);
-  const [config, setCfgState] = useState<SyncConfig | null>(loadCfg);
-  const [status, setStatus] = useState<SyncStatus>(() => ({ state: loadCfg() ? "idle" : "off" }));
+  const [config, setCfgState] = useState<SyncTarget | null>(loadTarget);
+  const [status, setStatus] = useState<SyncStatus>(() => ({ state: loadTarget() ? "idle" : "off" }));
   const [now, setNow] = useState(() => Date.now());
   const [undo, setUndo] = useState<Undo | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -182,22 +179,31 @@ function LiveStore({ children }: { children: ReactNode }) {
   }, [apply, commit, pull]);
 
   const syncNow = useCallback(async () => {
-    const cfg = loadCfg();
+    const cfg = loadTarget();
     if (!cfg || busy.current) return;
     busy.current = true;
+    let leaving = false;
     setStatus((s) => ({ ...s, state: "syncing" }));
     try {
-      const merged = await syncOnce(cfg, pull());
+      if (isGoogle(cfg) && cfg.expiresAt < Date.now() + 60_000) {
+        const next = await renewQuietly(cfg);
+        if (next === "leaving") { leaving = true; return; }
+        throw next === "login" ? new SyncError("auth", "Login Google perlu diperbarui.") : new SyncError("network", "Sedang offline. Data dikirim saat internet kembali.");
+      }
+      const merged = await syncWith(cfg, pull());
       lastSynced.current = JSON.stringify(merged);
       commit(mergeData(pull(), merged)); // keep edits made while syncing
       setStatus({ state: "ok", at: Date.now() });
     } catch (e) {
-      setStatus({ state: "error", at: Date.now(), message: e instanceof SyncError ? e.message : "Sinkron gagal." });
+      const needsLogin = isGoogle(cfg) && e instanceof SyncError && e.code === "auth";
+      if (needsLogin && isGoogle(loadTarget())) saveTarget({ ...cfg, expiresAt: 0 }); // token ditolak: jangan dipakai lagi
+      setStatus({ state: "error", at: Date.now(), message: e instanceof SyncError ? e.message : "Sinkron gagal.", needsLogin });
     } finally {
-      busy.current = false;
+      busy.current = leaving; // sedang menuju Google: jangan mulai sinkron lain
     }
   }, [commit, pull]);
 
+  useEffect(watchTouch, []); // sebelum efek sinkron, supaya "baru dibuka lagi" tercatat lebih dulu
   // sync: on start, after local changes (debounced), when tab regains focus / connection returns
   useEffect(() => {
     if (!config) return;
@@ -260,13 +266,14 @@ function LiveStore({ children }: { children: ReactNode }) {
     sync: {
       config, status,
       setConfig: (c) => {
-        if (c) localStorage.setItem(SYNC_KEY, JSON.stringify(c)); else localStorage.removeItem(SYNC_KEY);
+        saveTarget(c);
         lastSynced.current = "";
         setCfgState(c);
         setStatus({ state: c ? "idle" : "off" });
       },
       syncNow,
       test: async (c) => { await testConnection(c); },
+      signInGoogle: () => { const c = loadTarget(); goToGoogle(false, isGoogle(c) ? c.email : undefined); },
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

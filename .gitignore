@@ -4,3 +4,4 @@ node_modules
 !.env.example
 .superpowers
 Ref Web/
+client_secret*.json

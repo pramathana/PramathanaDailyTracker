@@ -11,7 +11,7 @@ export default function SettingsPage() {
       <SettingsForm
         profile={{ displayName, tz, theme, perfMode }}
         onSaveProfile={actions.updateProfile}
-        sync={{ config: sync.config, status: sync.status, onSave: sync.setConfig, onTest: sync.test, onSyncNow: sync.syncNow }}
+        sync={{ config: sync.config, status: sync.status, onSave: sync.setConfig, onTest: sync.test, onSyncNow: sync.syncNow, onGoogle: sync.signInGoogle }}
         data={{ exportJson, importJson, resetAll, backupAt }}
       />
     </div>

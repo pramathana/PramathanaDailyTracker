@@ -65,9 +65,9 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: w, height: h });
       await seedFilled(page, theme);
       const bad: string[] = [];
-      for (const path of ["/today", "/calendar", "/habits", "/journal", "/goals", "/balance", "/insights", "/settings"]) {
+      for (const path of ["/today", "/calendar", "/habits", "/journal", "/goals", "/balance", "/insights", "/settings", "/privacy"]) {
         await page.goto(path);
-        await page.locator('main[aria-busy="false"]').waitFor();
+        await page.locator('main:not([aria-busy="true"])').waitFor();
         await page.waitForTimeout(1300); // batu selesai terisi
         bad.push(...await lowContrast(page, path));
       }

@@ -1,6 +1,8 @@
+import { vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { StoreProvider, useStore, DATA_KEY } from "./store";
+import { FakeDrive } from "@/lib/sync/fakeDrive";
 
 const wrapper = ({ children }: { children: ReactNode }) => <StoreProvider>{children}</StoreProvider>;
 
@@ -83,5 +85,49 @@ describe("store import after wipe", () => {
     expect(result.current.data.tasks).toEqual([]);
     act(() => result.current.importJson(backup));
     expect(result.current.data.tasks.map((t) => t.title)).toEqual(["Cadangan"]);
+  });
+});
+
+describe("store sinkron Google", () => {
+  const cfg = { provider: "google" as const, token: "tok", expiresAt: Date.now() + 3_600_000, email: "a@b.c" };
+  const start = async (c: object) => {
+    localStorage.setItem("dt-sync", JSON.stringify(c));
+    const { result } = renderHook(() => useStore(), { wrapper });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    return result;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("mengirim data ke Drive", async () => {
+    const d = new FakeDrive();
+    vi.stubGlobal("fetch", d.fetch);
+    const result = await start(cfg);
+    await waitFor(() => expect(result.current.sync.status.state).toBe("ok"));
+    expect(d.files).toHaveLength(1);
+  });
+
+  it("login habis dan tidak bisa diperpanjang: diberi tahu, tidak ada data yang dikirim, data tetap ada", async () => {
+    const d = new FakeDrive();
+    vi.stubGlobal("fetch", d.fetch);
+    const result = await start({ ...cfg, expiresAt: 0, needsLogin: true });
+    act(() => result.current.actions.addTask({ title: "Aman", slot: "morning" }));
+    await waitFor(() => expect(result.current.sync.status.needsLogin).toBe(true));
+    expect(d.files).toHaveLength(0);
+    expect(result.current.data.tasks).toHaveLength(1);
+  });
+
+  it("token yang ditolak Google tidak dipakai lagi", async () => {
+    vi.stubGlobal("fetch", new FakeDrive().fetch);
+    const result = await start({ ...cfg, token: "dicabut" });
+    await waitFor(() => expect(result.current.sync.status.needsLogin).toBe(true));
+    expect(JSON.parse(localStorage.getItem("dt-sync")!)).toMatchObject({ provider: "google", expiresAt: 0, email: "a@b.c" });
+  });
+
+  it("sambungan GitHub yang sudah ada tetap dikenali", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+    const result = await start({ token: "t", repo: "a/b", path: "p", branch: "main" });
+    expect(result.current.sync.config).toMatchObject({ repo: "a/b" });
+    await waitFor(() => expect(result.current.sync.status.state).toBe("error"));
+    expect(result.current.sync.status.needsLogin).toBeFalsy();
   });
 });

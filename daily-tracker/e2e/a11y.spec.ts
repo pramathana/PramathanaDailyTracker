@@ -6,7 +6,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`axe: tanpa pelanggaran serious+ (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("dt-theme", t), theme);
     await page.goto("/today");
-    for (const path of ["/today", "/calendar", "/habits", "/journal", "/goals", "/balance", "/insights", "/settings"]) {
+    for (const path of ["/today", "/calendar", "/habits", "/journal", "/goals", "/balance", "/insights", "/settings", "/privacy"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
